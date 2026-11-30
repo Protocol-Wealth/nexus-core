@@ -3155,7 +3155,9 @@ def irmaa_headroom_tool(body: dict[str, Any]) -> dict[str, Any]:
             table = IrmaaTable.from_dict(raw_table)
         else:
             fs = _resolve_engine_filing_status(body.get("filing_status", "single"))
-            source_year = body.get("source_year", 2025)
+            # Omitted, the tiers published for the target premium year are used
+            # (the newest registered tiers when that year is not yet published).
+            source_year = body.get("source_year", _as_int(body, "target_premium_year"))
             if isinstance(source_year, bool) or not isinstance(source_year, int):
                 raise PlanningInputError("source_year must be an integer")
             table = reference_irmaa_table(fs, source_year=source_year)

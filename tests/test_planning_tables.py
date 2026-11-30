@@ -18,6 +18,7 @@ from nexus_core.engine.planning.tables import (
     _REFERENCE_IRMAA_TIERS_BY_YEAR,
     _REFERENCE_TAX_TABLE_VERSION_BY_YEAR,
     BracketTable,
+    FilingStatus,
     IrmaaTable,
     StateConversionRule,
     TableError,
@@ -25,6 +26,7 @@ from nexus_core.engine.planning.tables import (
     reference_irmaa_table,
     reference_state_rule,
 )
+from nexus_core.engine.planning.tax import ordinary_tax
 
 
 def _bracket_table_to_wire(bt: BracketTable) -> dict[str, Any]:
@@ -82,6 +84,84 @@ def test_year_after_newest_table_uses_newest_table_and_says_so() -> None:
     later_irmaa = reference_irmaa_table("single", newest_irmaa + 1)
     assert later_irmaa.source_year == newest_irmaa
     assert later_irmaa == reference_irmaa_table("single", newest_irmaa)
+
+
+# Rev. Proc. 2026-35 (https://www.irs.gov/pub/irs-drop/rp-26-35.pdf; also IRB
+# 2026-48, https://www.irs.gov/irb/2026-48_irb; fetched 2026-11-30). Section 3.01
+# Tables 1-4: each "Over $X" bound with the "The Tax Is" base amount at that bound.
+_REV_PROC_2026_35_TAX_AT_BOUND: dict[str, list[tuple[float, float]]] = {
+    "single": [
+        (12_800, 1_280.00),
+        (52_025, 5_987.00),
+        (109_125, 18_549.00),
+        (208_325, 42_357.00),
+        (264_550, 60_349.00),
+        (661_375, 199_237.75),
+    ],
+    "married_joint": [
+        (25_600, 2_560.00),
+        (104_050, 11_974.00),
+        (218_250, 37_098.00),
+        (416_650, 84_714.00),
+        (529_100, 120_698.00),
+        (793_650, 213_290.50),
+    ],
+    "married_separate": [
+        (12_800, 1_280.00),
+        (52_025, 5_987.00),
+        (109_125, 18_549.00),
+        (208_325, 42_357.00),
+        (264_550, 60_349.00),
+        (396_825, 106_645.25),
+    ],
+    "head_of_household": [
+        (18_250, 1_825.00),
+        (69_650, 7_993.00),
+        (109_100, 16_672.00),
+        (208_300, 40_480.00),
+        (264_550, 58_480.00),
+        (661_350, 197_360.00),
+    ],
+}
+
+
+@pytest.mark.parametrize("filing_status", list(_REV_PROC_2026_35_TAX_AT_BOUND))
+def test_2027_brackets_match_rev_proc_2026_35(filing_status: FilingStatus) -> None:
+    table = reference_bracket_table(2027)
+    assert table.year == 2027
+    bounds = _REV_PROC_2026_35_TAX_AT_BOUND[filing_status]
+    assert [upper for upper, _ in table.brackets_for(filing_status)[:-1]] == [
+        bound for bound, _ in bounds
+    ]
+    for bound, tax in bounds:
+        assert ordinary_tax(bound, filing_status, std_deduction=0.0, year=2027) == (
+            pytest.approx(tax, abs=0.005)
+        )
+
+
+def test_2027_deductions_and_capital_gains_match_rev_proc_2026_35() -> None:
+    table = reference_bracket_table(2027)
+    # Section 3.15(1) standard deduction.
+    assert table.standard_deduction == {
+        "single": 16_600.0,
+        "married_joint": 33_200.0,
+        "married_separate": 16_600.0,
+        "head_of_household": 24_925.0,
+    }
+    # Section 3.15(3): $1,700, or $2,100 if unmarried and not a surviving spouse.
+    assert table.additional_std_deduction_per_senior == {
+        "single": 2_100.0,
+        "married_joint": 1_700.0,
+        "married_separate": 1_700.0,
+        "head_of_household": 2_100.0,
+    }
+    # Section 3.03 maximum zero-rate and 15-percent-rate amounts.
+    assert table.ltcg_breakpoints == {
+        "single": (51_050.0, 563_200.0),
+        "married_joint": (102_100.0, 633_600.0),
+        "married_separate": (51_050.0, 316_800.0),
+        "head_of_household": (68_350.0, 598_400.0),
+    }
 
 
 def test_state_rule_from_dict() -> None:

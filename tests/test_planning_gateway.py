@@ -1311,7 +1311,7 @@ def test_analyze_roth_conversion_gateway() -> None:
     assert body["snapshot"]["irmaa_table_source"] == "engine_reference"
     assert "Federal tax table version: federal-income-tax-reference-2026-v2." in body["assumptions"]
     assert (
-        "IRMAA table version: irmaa-reference-2025-married_joint-illustrative-v1."
+        "IRMAA table version: irmaa-reference-2027-married_joint-illustrative-v1."
         in body["assumptions"]
     )
     assert body["disclaimer"]  # disclaimer attached
@@ -1325,7 +1325,7 @@ def test_sequence_conversions_gateway() -> None:
     assert body["total_recommended"] > 0
     assert body["bracketTableYear"] == 2026
     assert body["bracketTableVersion"] == "federal-income-tax-reference-2026-v2"
-    assert body["irmaaTableVersion"] == "irmaa-reference-2025-married_joint-illustrative-v1"
+    assert body["irmaaTableVersion"] == "irmaa-reference-2027-married_joint-illustrative-v1"
 
 
 def test_irmaa_headroom_gateway() -> None:
@@ -1343,7 +1343,7 @@ def test_irmaa_headroom_gateway() -> None:
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["target_premium_year"] == 2028
-    assert body["tiers_source_year"] == 2025
+    assert body["tiers_source_year"] == 2027
     assert "irmaa_safe_headroom" in body
 
 
@@ -2086,3 +2086,86 @@ def test_year_after_newest_tax_table_runs_and_reports_table_year_used(
     for key in path:
         reported = reported[key]
     assert reported == max(_REFERENCE_TAX_TABLE_VERSION_BY_YEAR)
+
+
+@pytest.mark.parametrize(
+    ("tool", "body", "path"),
+    _tax_year_cases(2027),
+    ids=[case[0] for case in _tax_year_cases(2027)],
+)
+def test_2027_request_uses_the_2027_tax_table(
+    tool: str, body: dict[str, Any], path: tuple[str, ...]
+) -> None:
+    r = _client().post(f"/api/planning/tools/{tool}", json=body)
+    assert r.status_code == 200, r.text
+    reported: Any = r.json()
+    for key in path:
+        reported = reported[key]
+    assert reported == 2027
+
+
+# CMS fact sheets "2026 / 2027 Medicare Parts A & B Premiums and Deductibles"
+# (cms.gov/newsroom/fact-sheets/2026-medicare-parts-b-premiums-deductibles and
+# .../2027-medicare-parts-b-premiums-deductibles, fetched 2026-11-30): per tier,
+# (MAGI floor, Part B monthly adjustment, Part D monthly adjustment).
+_CMS_IRMAA_TIERS: dict[tuple[int, str], list[tuple[float, float, float]]] = {
+    (2026, "single"): [
+        (109_000, 81.20, 14.50),
+        (137_000, 202.90, 37.50),
+        (171_000, 324.60, 60.40),
+        (205_000, 446.30, 83.30),
+        (500_000, 487.00, 91.00),
+    ],
+    (2026, "mfj"): [
+        (218_000, 81.20, 14.50),
+        (274_000, 202.90, 37.50),
+        (342_000, 324.60, 60.40),
+        (410_000, 446.30, 83.30),
+        (750_000, 487.00, 91.00),
+    ],
+    (2026, "mfs"): [(109_000, 446.30, 83.30), (391_000, 487.00, 91.00)],
+    (2027, "single"): [
+        (112_000, 83.70, 15.40),
+        (141_000, 209.40, 39.70),
+        (177_000, 335.00, 64.00),
+        (212_000, 460.60, 88.30),
+        (500_000, 502.40, 96.40),
+    ],
+    (2027, "mfj"): [
+        (224_000, 83.70, 15.40),
+        (282_000, 209.40, 39.70),
+        (354_000, 335.00, 64.00),
+        (424_000, 460.60, 88.30),
+        (750_000, 502.40, 96.40),
+    ],
+    (2027, "mfs"): [(112_000, 460.60, 88.30), (388_000, 502.40, 96.40)],
+}
+
+
+@pytest.mark.parametrize(
+    ("premium_year", "filing_status"),
+    list(_CMS_IRMAA_TIERS),
+    ids=[f"{y}-{fs}" for y, fs in _CMS_IRMAA_TIERS],
+)
+def test_irmaa_for_a_premium_year_uses_that_years_cms_tiers(
+    premium_year: int, filing_status: str
+) -> None:
+    tiers = _CMS_IRMAA_TIERS[(premium_year, filing_status)]
+    for index, (floor, part_b, part_d) in enumerate(tiers, start=1):
+        r = _client().post(
+            "/api/planning/tools/irmaa_headroom",
+            json={
+                "filing_status": filing_status,
+                "target_premium_year": premium_year,
+                "magi_ex_conversion": floor + 1,
+                "per_person": 1,
+                "inflation": 0.03,
+                "buffer": 0,
+            },
+        )
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["tiers_source_year"] == premium_year
+        assert body["current_tier_index"] == index
+        assert body["projected_current_floor"] == floor
+        assert body["current_annual_surcharge"] == pytest.approx((part_b + part_d) * 12)

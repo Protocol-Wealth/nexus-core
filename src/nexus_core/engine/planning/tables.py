@@ -425,9 +425,11 @@ class EducationVehicleRule:
 # entry fails closed.
 _REFERENCE_TAX_TABLE_VERSION_BY_YEAR: dict[int, str] = {
     2026: "federal-income-tax-reference-2026-v2",
+    2027: "federal-income-tax-reference-2027-v1",
 }
 _REFERENCE_TAX_TABLE_SOURCE_BY_YEAR: dict[int, str] = {
     2026: "IRS Rev. Proc. 2025-32 and IRS 2026 tax inflation-adjustments guidance; OBBBA senior deduction provisions",
+    2027: "IRS Rev. Proc. 2026-35 (Internal Revenue Bulletin 2026-48); OBBBA senior deduction provisions",
 }
 # 2026-10-22: v1 carried 2025 figures (pre-OBBBA standard deduction, 2025
 # brackets and capital-gains breakpoints) under the 2026 label. v2 is copied
@@ -436,8 +438,18 @@ _REFERENCE_TAX_TABLE_SOURCE_BY_YEAR: dict[int, str] = {
 # aged-or-blind amounts). Statutory, unindexed figures (NIIT thresholds, Social
 # Security provisional income, the OBBBA senior deduction and its phase-out)
 # are unchanged.
+#
+# 2027 (fetched 2026-11-30): Rev. Proc. 2026-35, inflation-adjusted items for
+# 2027 as in effect on November 6, 2026. Source documents:
+#   https://www.irs.gov/pub/irs-drop/rp-26-35.pdf
+#   https://www.irs.gov/irb/2026-48_irb (Internal Revenue Bulletin 2026-48)
+# Section 3.01 Tables 1-4 (ordinary brackets), section 3.03 (maximum zero and 15
+# percent capital-gains rate amounts), section 3.15(1) (standard deduction) and
+# 3.15(3) (aged-or-blind additional amount). The two documents agree on every
+# figure used here. Statutory, unindexed figures are the same as 2026.
 _REFERENCE_TAX_TABLE_LAST_VERIFIED_BY_YEAR: dict[int, str] = {
     2026: "2026-10-22",
+    2027: "2026-11-30",
 }
 _STD_DEDUCTION_BY_YEAR: dict[int, dict[FilingStatus, float]] = {
     2026: {
@@ -445,6 +457,13 @@ _STD_DEDUCTION_BY_YEAR: dict[int, dict[FilingStatus, float]] = {
         "married_joint": 32_200.0,
         "married_separate": 16_100.0,
         "head_of_household": 24_150.0,
+    },
+    # Rev. Proc. 2026-35 section 3.15(1).
+    2027: {
+        "single": 16_600.0,
+        "married_joint": 33_200.0,
+        "married_separate": 16_600.0,
+        "head_of_household": 24_925.0,
     },
 }
 _ORDINARY_BRACKETS_BY_YEAR: dict[int, dict[FilingStatus, list[tuple[float, float]]]] = {
@@ -486,12 +505,63 @@ _ORDINARY_BRACKETS_BY_YEAR: dict[int, dict[FilingStatus, list[tuple[float, float
             (_INF, 0.37),
         ],
     },
+    # Rev. Proc. 2026-35 section 3.01: Table 3 (single), Table 1 (joint),
+    # Table 4 (separate), Table 2 (head of household).
+    2027: {
+        "single": [
+            (12_800, 0.10),
+            (52_025, 0.12),
+            (109_125, 0.22),
+            (208_325, 0.24),
+            (264_550, 0.32),
+            (661_375, 0.35),
+            (_INF, 0.37),
+        ],
+        "married_joint": [
+            (25_600, 0.10),
+            (104_050, 0.12),
+            (218_250, 0.22),
+            (416_650, 0.24),
+            (529_100, 0.32),
+            (793_650, 0.35),
+            (_INF, 0.37),
+        ],
+        "married_separate": [
+            (12_800, 0.10),
+            (52_025, 0.12),
+            (109_125, 0.22),
+            (208_325, 0.24),
+            (264_550, 0.32),
+            (396_825, 0.35),
+            (_INF, 0.37),
+        ],
+        "head_of_household": [
+            (18_250, 0.10),
+            (69_650, 0.12),
+            (109_100, 0.22),
+            (208_300, 0.24),
+            (264_550, 0.32),
+            (661_350, 0.35),
+            (_INF, 0.37),
+        ],
+    },
 }
-_ADDITIONAL_STD_65: dict[FilingStatus, float] = {
-    "single": 2_050.0,
-    "married_joint": 1_650.0,
-    "married_separate": 1_650.0,
-    "head_of_household": 2_050.0,
+# Aged-or-blind additional standard deduction: the unmarried (single, head of
+# household) amount and the married amount.
+_ADDITIONAL_STD_65_BY_YEAR: dict[int, dict[FilingStatus, float]] = {
+    2026: {
+        "single": 2_050.0,
+        "married_joint": 1_650.0,
+        "married_separate": 1_650.0,
+        "head_of_household": 2_050.0,
+    },
+    # Rev. Proc. 2026-35 section 3.15(3).
+    2027: {
+        "single": 2_100.0,
+        "married_joint": 1_700.0,
+        "married_separate": 1_700.0,
+        "head_of_household": 2_100.0,
+    },
 }
 _SENIOR_BONUS_PHASEOUT: dict[FilingStatus, tuple[float, float]] = {
     "single": (75_000.0, 0.06),
@@ -499,11 +569,20 @@ _SENIOR_BONUS_PHASEOUT: dict[FilingStatus, tuple[float, float]] = {
     "married_separate": (75_000.0, 0.06),
     "head_of_household": (75_000.0, 0.06),
 }
-_LTCG_BREAKPOINTS: dict[FilingStatus, tuple[float, float]] = {
-    "single": (49_450.0, 545_500.0),
-    "married_joint": (98_900.0, 613_700.0),
-    "married_separate": (49_450.0, 306_850.0),
-    "head_of_household": (66_200.0, 579_600.0),
+_LTCG_BREAKPOINTS_BY_YEAR: dict[int, dict[FilingStatus, tuple[float, float]]] = {
+    2026: {
+        "single": (49_450.0, 545_500.0),
+        "married_joint": (98_900.0, 613_700.0),
+        "married_separate": (49_450.0, 306_850.0),
+        "head_of_household": (66_200.0, 579_600.0),
+    },
+    # Rev. Proc. 2026-35 section 3.03 ("All Other Individuals" = single).
+    2027: {
+        "single": (51_050.0, 563_200.0),
+        "married_joint": (102_100.0, 633_600.0),
+        "married_separate": (51_050.0, 316_800.0),
+        "head_of_household": (68_350.0, 598_400.0),
+    },
 }
 _NIIT_THRESHOLD: dict[FilingStatus, float] = {
     "single": 200_000.0,
@@ -563,10 +642,10 @@ class ReferenceTaxTableProvider:
             year=year,
             ordinary_brackets=deepcopy(_ORDINARY_BRACKETS_BY_YEAR[year]),
             standard_deduction=dict(_STD_DEDUCTION_BY_YEAR[year]),
-            additional_std_deduction_per_senior=dict(_ADDITIONAL_STD_65),
+            additional_std_deduction_per_senior=dict(_ADDITIONAL_STD_65_BY_YEAR[year]),
             senior_bonus_deduction_per_senior=6_000.0,
             senior_bonus_phaseout=dict(_SENIOR_BONUS_PHASEOUT),
-            ltcg_breakpoints=dict(_LTCG_BREAKPOINTS),
+            ltcg_breakpoints=dict(_LTCG_BREAKPOINTS_BY_YEAR[year]),
             niit_threshold=dict(_NIIT_THRESHOLD),
             ss_provisional_thresholds=dict(_SS_PROVISIONAL),
             table_version=_REFERENCE_TAX_TABLE_VERSION_BY_YEAR[year],
@@ -711,9 +790,9 @@ def reference_bracket_table(year: int = 2026) -> BracketTable:
     return _REFERENCE_PROVIDER.bracket_table(year)
 
 
-# Illustrative IRMAA tiers. Single/MFJ Part B + Part D monthly surcharges on a
-# ~2025 basis (floors are the MAGI thresholds; verify against CMS). MFS uses the
-# special two-step married-separate schedule.
+# Illustrative IRMAA tiers. Single/MFJ Part B + Part D monthly surcharges
+# (floors are the MAGI thresholds). MFS uses the special two-step
+# married-separate schedule. The 2025 tiers are on a ~2025 basis.
 _IRMAA_SINGLE = [
     IrmaaTier(0.0, 0.0, 0.0),
     IrmaaTier(106_000.0, 74.00, 13.70),
@@ -735,6 +814,56 @@ _IRMAA_MFS = [
     IrmaaTier(106_000.0, 406.90, 78.60),
     IrmaaTier(394_000.0, 443.90, 85.80),
 ]
+# 2026 premium year (fetched 2026-11-30): CMS fact sheet "2026 Medicare Parts A &
+# B Premiums and Deductibles" (released November 14, 2025), Part B
+# income-related monthly adjustment amounts (full Part B coverage) and Part D
+# income-related monthly adjustment amounts:
+#   https://www.cms.gov/newsroom/fact-sheets/2026-medicare-parts-b-premiums-deductibles
+_IRMAA_2026_SINGLE = [
+    IrmaaTier(0.0, 0.0, 0.0),
+    IrmaaTier(109_000.0, 81.20, 14.50),
+    IrmaaTier(137_000.0, 202.90, 37.50),
+    IrmaaTier(171_000.0, 324.60, 60.40),
+    IrmaaTier(205_000.0, 446.30, 83.30),
+    IrmaaTier(500_000.0, 487.00, 91.00),
+]
+_IRMAA_2026_MFJ = [
+    IrmaaTier(0.0, 0.0, 0.0),
+    IrmaaTier(218_000.0, 81.20, 14.50),
+    IrmaaTier(274_000.0, 202.90, 37.50),
+    IrmaaTier(342_000.0, 324.60, 60.40),
+    IrmaaTier(410_000.0, 446.30, 83.30),
+    IrmaaTier(750_000.0, 487.00, 91.00),
+]
+_IRMAA_2026_MFS = [
+    IrmaaTier(0.0, 0.0, 0.0),
+    IrmaaTier(109_000.0, 446.30, 83.30),
+    IrmaaTier(391_000.0, 487.00, 91.00),
+]
+# 2027 premium year (fetched 2026-11-30): CMS fact sheet "2027 Medicare Parts A &
+# B Premiums and Deductibles" (released November 17, 2026), same two tables:
+#   https://www.cms.gov/newsroom/fact-sheets/2027-medicare-parts-b-premiums-deductibles
+_IRMAA_2027_SINGLE = [
+    IrmaaTier(0.0, 0.0, 0.0),
+    IrmaaTier(112_000.0, 83.70, 15.40),
+    IrmaaTier(141_000.0, 209.40, 39.70),
+    IrmaaTier(177_000.0, 335.00, 64.00),
+    IrmaaTier(212_000.0, 460.60, 88.30),
+    IrmaaTier(500_000.0, 502.40, 96.40),
+]
+_IRMAA_2027_MFJ = [
+    IrmaaTier(0.0, 0.0, 0.0),
+    IrmaaTier(224_000.0, 83.70, 15.40),
+    IrmaaTier(282_000.0, 209.40, 39.70),
+    IrmaaTier(354_000.0, 335.00, 64.00),
+    IrmaaTier(424_000.0, 460.60, 88.30),
+    IrmaaTier(750_000.0, 502.40, 96.40),
+]
+_IRMAA_2027_MFS = [
+    IrmaaTier(0.0, 0.0, 0.0),
+    IrmaaTier(112_000.0, 460.60, 88.30),
+    IrmaaTier(388_000.0, 502.40, 96.40),
+]
 _REFERENCE_IRMAA_TIERS_BY_YEAR: dict[int, dict[FilingStatus, list[IrmaaTier]]] = {
     2025: {
         "single": _IRMAA_SINGLE,
@@ -742,22 +871,43 @@ _REFERENCE_IRMAA_TIERS_BY_YEAR: dict[int, dict[FilingStatus, list[IrmaaTier]]] =
         "married_joint": _IRMAA_MFJ,
         "married_separate": _IRMAA_MFS,
     },
+    2026: {
+        "single": _IRMAA_2026_SINGLE,
+        "head_of_household": _IRMAA_2026_SINGLE,
+        "married_joint": _IRMAA_2026_MFJ,
+        "married_separate": _IRMAA_2026_MFS,
+    },
+    2027: {
+        "single": _IRMAA_2027_SINGLE,
+        "head_of_household": _IRMAA_2027_SINGLE,
+        "married_joint": _IRMAA_2027_MFJ,
+        "married_separate": _IRMAA_2027_MFS,
+    },
 }
 _REFERENCE_IRMAA_SOURCE_BY_YEAR: dict[int, str] = {
     2025: "CMS 2025 Medicare Parts B/D income-related monthly adjustment amount guidance",
+    2026: "CMS fact sheet: 2026 Medicare Parts A & B Premiums and Deductibles (Part B and Part D income-related monthly adjustment amounts)",
+    2027: "CMS fact sheet: 2027 Medicare Parts A & B Premiums and Deductibles (Part B and Part D income-related monthly adjustment amounts)",
 }
 _REFERENCE_IRMAA_LAST_VERIFIED_BY_YEAR: dict[int, str] = {
     2025: "2026-07-08",
+    2026: "2026-11-30",
+    2027: "2026-11-30",
 }
 
 
-def reference_irmaa_table(filing_status: FilingStatus, source_year: int = 2025) -> IrmaaTable:
+def reference_irmaa_table(
+    filing_status: FilingStatus, source_year: int | None = None
+) -> IrmaaTable:
     """An illustrative IRMAA table for ``filing_status``. Verify before real use.
 
-    ``head_of_household`` shares the ``single`` IRMAA schedule (Medicare uses the
-    individual return; HoH is not a distinct IRMAA basis).
+    ``source_year`` is the premium year the tiers were published for; omitted, it
+    is the newest registered year. ``head_of_household`` shares the ``single``
+    IRMAA schedule (Medicare uses the individual return; HoH is not a distinct
+    IRMAA basis).
     """
-    return _REFERENCE_PROVIDER.irmaa_table(filing_status, source_year)
+    year = max(_REFERENCE_IRMAA_TIERS_BY_YEAR) if source_year is None else source_year
+    return _REFERENCE_PROVIDER.irmaa_table(filing_status, year)
 
 
 # A small, documented set of state rules. Everything else defaults to "not
