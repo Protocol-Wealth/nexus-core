@@ -66,8 +66,10 @@ def bracket_headroom(
     table_version = "caller-provided-unversioned"
     table_source = "caller_provided"
     table_last_verified: str | None = None
+    table_year = year
     if brackets is None or std_deduction is None:
         table = reference_bracket_table(year)
+        table_year = table.year
         if brackets is None:
             brackets = ordinary_brackets(filing_status, year=year)
         deduction = (
@@ -104,7 +106,7 @@ def bracket_headroom(
         "bracketCeiling": None if ceiling == _INF else round(ceiling, 2),
         "roomToNextBracket": None if ceiling == _INF else round(ceiling - taxable, 2),
         "nextRate": next_rate,
-        "taxTableYear": year,
+        "taxTableYear": table_year,
         "taxTableVersion": table_version,
         "taxTableSource": table_source,
         "taxTableLastVerified": table_last_verified,

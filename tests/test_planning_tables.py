@@ -15,6 +15,8 @@ from typing import Any
 import pytest
 
 from nexus_core.engine.planning.tables import (
+    _REFERENCE_IRMAA_TIERS_BY_YEAR,
+    _REFERENCE_TAX_TABLE_VERSION_BY_YEAR,
     BracketTable,
     IrmaaTable,
     StateConversionRule,
@@ -60,14 +62,26 @@ def test_irmaa_table_round_trips_through_wire_form() -> None:
     assert [t.magi_floor for t in parsed.tiers] == [t.magi_floor for t in it.tiers]
 
 
-def test_reference_bracket_table_rejects_unregistered_year() -> None:
+def test_reference_bracket_table_rejects_year_before_oldest_table() -> None:
     with pytest.raises(TableError, match="no reference federal tax table registered"):
-        reference_bracket_table(2027)
+        reference_bracket_table(min(_REFERENCE_TAX_TABLE_VERSION_BY_YEAR) - 1)
 
 
-def test_reference_irmaa_table_rejects_unregistered_source_year() -> None:
+def test_reference_irmaa_table_rejects_source_year_before_oldest_table() -> None:
     with pytest.raises(TableError, match="no reference IRMAA table registered"):
-        reference_irmaa_table("single", 2026)
+        reference_irmaa_table("single", min(_REFERENCE_IRMAA_TIERS_BY_YEAR) - 1)
+
+
+def test_year_after_newest_table_uses_newest_table_and_says_so() -> None:
+    newest = max(_REFERENCE_TAX_TABLE_VERSION_BY_YEAR)
+    later = reference_bracket_table(newest + 1)
+    assert later.year == newest
+    assert later == reference_bracket_table(newest)
+
+    newest_irmaa = max(_REFERENCE_IRMAA_TIERS_BY_YEAR)
+    later_irmaa = reference_irmaa_table("single", newest_irmaa + 1)
+    assert later_irmaa.source_year == newest_irmaa
+    assert later_irmaa == reference_irmaa_table("single", newest_irmaa)
 
 
 def test_state_rule_from_dict() -> None:

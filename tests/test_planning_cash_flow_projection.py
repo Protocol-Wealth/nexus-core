@@ -374,7 +374,7 @@ def test_determinism() -> None:
         ({"current_portfolio": -1.0}, "current_portfolio must be a finite non-negative"),
         ({"expected_return": -1.5}, "expected_return must be a finite number > -1"),
         ({"filing_status": "joint"}, "filing_status must be one of"),
-        ({"tax_year": 2027}, "no reference federal tax table registered"),
+        ({"tax_year": 2025}, "no reference federal tax table registered"),
     ],
 )
 def test_validation_errors(overrides: dict[str, Any], fragment: str) -> None:

@@ -117,7 +117,7 @@ def test_birth_year_policy_enforces_rmd_at_75_for_1960_plus_cohort() -> None:
 def test_unregistered_tax_year_fails_closed() -> None:
     with pytest.raises(ValueError, match="no reference federal tax table registered"):
         tax_aware_withdrawal(
-            year=2027,
+            year=2025,
             filing_status="single",
             accounts=[{"type": "taxable", "balance": 100_000, "allocation": {"x": 1.0}}],
             gross_need=10_000,

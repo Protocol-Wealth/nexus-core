@@ -135,7 +135,7 @@ def roth_conversion(
         "notConvertedAfterTaxValue": round(not_converted_after_tax, 2),
         "netBenefit": round(net_benefit, 2),
         "breakevenRetirementRate": round(effective_conversion_rate, 4),
-        "taxTableYear": year,
+        "taxTableYear": tax_table.year if tax_table is not None else year,
         "taxTableVersion": (
             tax_table.table_version if tax_table is not None else "caller-provided-unversioned"
         ),

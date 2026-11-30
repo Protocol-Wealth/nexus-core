@@ -17,6 +17,7 @@ Pure data — no I/O. Educational scenario analysis only, not tax advice.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol, cast
@@ -419,7 +420,9 @@ class EducationVehicleRule:
 # --- illustrative reference factories (NOT for production use as-is) --------
 
 # Illustrative current-basis figures. These reference registries are explicit by
-# year so missing years fail closed instead of silently reusing a stale basis.
+# year. A year after the newest entry uses the newest entry and the returned
+# table states that year (see ``_registered_year``); a year before the oldest
+# entry fails closed.
 _REFERENCE_TAX_TABLE_VERSION_BY_YEAR: dict[int, str] = {
     2026: "federal-income-tax-reference-2026-v2",
 }
@@ -520,22 +523,42 @@ class TaxTableProvider(Protocol):
     """Snapshot-able tax-table source used by planning engines and tool wrappers."""
 
     def bracket_table(self, year: int) -> BracketTable:
-        """Return the complete federal tax table for ``year`` or fail closed."""
+        """Return the federal tax table serving ``year`` (its ``year`` says which)."""
 
     def irmaa_table(self, filing_status: FilingStatus, source_year: int) -> IrmaaTable:
-        """Return the IRMAA table for ``source_year`` / filing status or fail closed."""
+        """Return the IRMAA table serving ``source_year`` (its ``source_year`` says which)."""
+
+
+def _registered_year(year: int, registered: Iterable[int], missing: str) -> int:
+    """The registered table year that serves a request for ``year``.
+
+    A registered year serves itself. A year after the newest registered table is
+    served by the newest table: the returned table carries its own year, so every
+    result shows which year's figures it used. A year before the oldest table (or
+    an unregistered gap year) fails closed with ``missing`` in the error.
+    """
+    years = sorted(registered)
+    if year in years:
+        return year
+    if years and year > years[-1]:
+        return years[-1]
+    available = ", ".join(str(y) for y in years)
+    raise TableError(f"{missing}; available years: {available}")
 
 
 class ReferenceTaxTableProvider:
-    """Built-in illustrative provider for tests, demos, and keyless public tools."""
+    """Built-in illustrative provider for tests, demos, and keyless public tools.
+
+    A request for a year after the newest registered table gets the newest table,
+    whose ``year`` / ``source_year`` says which year was used.
+    """
 
     def bracket_table(self, year: int) -> BracketTable:
-        if year not in _REFERENCE_TAX_TABLE_VERSION_BY_YEAR:
-            available = ", ".join(str(y) for y in sorted(_REFERENCE_TAX_TABLE_VERSION_BY_YEAR))
-            raise TableError(
-                f"no reference federal tax table registered for tax year {year}; "
-                f"available years: {available}"
-            )
+        year = _registered_year(
+            year,
+            _REFERENCE_TAX_TABLE_VERSION_BY_YEAR,
+            f"no reference federal tax table registered for tax year {year}",
+        )
         return BracketTable(
             year=year,
             ordinary_brackets=deepcopy(_ORDINARY_BRACKETS_BY_YEAR[year]),
@@ -552,12 +575,11 @@ class ReferenceTaxTableProvider:
         )
 
     def irmaa_table(self, filing_status: FilingStatus, source_year: int) -> IrmaaTable:
-        if source_year not in _REFERENCE_IRMAA_TIERS_BY_YEAR:
-            available = ", ".join(str(y) for y in sorted(_REFERENCE_IRMAA_TIERS_BY_YEAR))
-            raise TableError(
-                f"no reference IRMAA table registered for source year {source_year}; "
-                f"available years: {available}"
-            )
+        source_year = _registered_year(
+            source_year,
+            _REFERENCE_IRMAA_TIERS_BY_YEAR,
+            f"no reference IRMAA table registered for source year {source_year}",
+        )
         by_status = _REFERENCE_IRMAA_TIERS_BY_YEAR[source_year]
         schedule_key: FilingStatus = (
             "married_joint"

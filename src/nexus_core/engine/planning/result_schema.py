@@ -1005,6 +1005,7 @@ def inherited_ira_analysis_result_schema() -> dict[str, Any]:
         "properties": {
             "contractVersion": {"type": "string"},
             "taxYear": {"type": "integer"},
+            "taxTableYear": {"type": "integer"},
             "taxTableVersion": {"type": "string"},
             "taxTableSource": {"type": "string"},
             "taxTableLastVerified": {"type": ["string", "null"]},

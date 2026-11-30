@@ -375,6 +375,7 @@ def inherited_ira_analysis(
 
     return {
         "taxYear": tax_year,
+        "taxTableYear": table.year,
         "taxTableVersion": table.table_version,
         "taxTableSource": table.source,
         "taxTableLastVerified": table.last_verified,

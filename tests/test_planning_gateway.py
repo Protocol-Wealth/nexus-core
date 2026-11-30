@@ -21,6 +21,7 @@ from nexus_core.app.planning import gateway as planning_gateway
 from nexus_core.app.planning.contract import PlanningInfeasibleError, PlanningInputError
 from nexus_core.app.planning.tools import _monte_carlo_decumulation_tool, _solve_goal_tool
 from nexus_core.data.providers import PriceBar
+from nexus_core.engine.planning.tables import _REFERENCE_TAX_TABLE_VERSION_BY_YEAR
 
 
 class _FakeRegimeEngine:
@@ -1985,3 +1986,103 @@ def test_solve_goal_rejects_invalid_base_body_400() -> None:
     r = _client().post("/mcp/tools/solve_goal", json=bad)
     assert r.status_code == 400
     assert "sums to" in r.text
+
+
+# --- tax-table year fallback (audit 2026-11-30 item 9) ----------------------
+
+_YEAR_AFTER_NEWEST_TAX_TABLE = max(_REFERENCE_TAX_TABLE_VERSION_BY_YEAR) + 1
+
+
+def _tax_year_cases(year: int) -> list[tuple[str, dict[str, Any], tuple[str, ...]]]:
+    """(tool, body for ``year``, path to the reported table year) per tax tool."""
+    return [
+        (
+            "tax_bracket_headroom",
+            {"taxableIncome": 100_000, "filingStatus": "single", "year": year},
+            ("taxTableYear",),
+        ),
+        ("roth_conversion", {**_ROTH, "year": year}, ("taxTableYear",)),
+        (
+            "tax_aware_withdrawal",
+            {
+                "year": year,
+                "filingStatus": "married_joint",
+                "accounts": [
+                    {"type": "taxable", "balance": 200_000, "allocation": {"x": 1.0}},
+                    {"type": "traditional", "balance": 800_000, "allocation": {"x": 1.0}},
+                ],
+                "grossNeed": 120_000,
+                "age": 65,
+                "otherTaxableIncome": 0,
+            },
+            ("taxTableYear",),
+        ),
+        (
+            "project_cash_flow",
+            {
+                "currentAge": 40,
+                "retirementAge": 65,
+                "terminalAge": 41,
+                "currentIncome": 100_000,
+                "currentExpenses": 40_000,
+                "currentPortfolio": 0,
+                "filingStatus": "married_joint",
+                "taxYear": year,
+            },
+            ("assumptions", "taxTableYear"),
+        ),
+        (
+            "income_layering",
+            {
+                "currentAge": 64,
+                "terminalAge": 66,
+                "retirementAge": 65,
+                "earnedIncome": 120_000,
+                "spendingTarget": 70_000,
+                "filingStatus": "single",
+                "accountBalances": {"taxable": 50_000, "traditional": 250_000, "roth": 25_000},
+                "accountReturns": {"taxable": 0.03, "traditional": 0.03, "roth": 0.03},
+                "taxYear": year,
+            },
+            ("assumptions", "taxTableYear"),
+        ),
+        (
+            "inherited_ira_analysis",
+            {
+                "inheritedBalance": 300_000.0,
+                "beneficiaryOrdinaryIncome": 90_000.0,
+                "filingStatus": "single",
+                "annualReturn": 0.04,
+                "beneficiaryType": "other_designated_beneficiary",
+                "taxYear": year,
+            },
+            ("taxTableYear",),
+        ),
+        (
+            "sequence_conversions",
+            {
+                "contract": {
+                    **_ROTH_CONTRACT,
+                    "tax_year": year,
+                    "intent": {"target_rule": "fill_to_irmaa_tier", "years": [year, year + 1]},
+                }
+            },
+            ("bracketTableYear",),
+        ),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("tool", "body", "path"),
+    _tax_year_cases(_YEAR_AFTER_NEWEST_TAX_TABLE),
+    ids=[case[0] for case in _tax_year_cases(_YEAR_AFTER_NEWEST_TAX_TABLE)],
+)
+def test_year_after_newest_tax_table_runs_and_reports_table_year_used(
+    tool: str, body: dict[str, Any], path: tuple[str, ...]
+) -> None:
+    r = _client().post(f"/api/planning/tools/{tool}", json=body)
+    assert r.status_code == 200, r.text
+    reported: Any = r.json()
+    for key in path:
+        reported = reported[key]
+    assert reported == max(_REFERENCE_TAX_TABLE_VERSION_BY_YEAR)
