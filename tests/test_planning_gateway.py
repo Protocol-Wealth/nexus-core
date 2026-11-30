@@ -21,6 +21,8 @@ from nexus_core.app.planning import gateway as planning_gateway
 from nexus_core.app.planning.contract import PlanningInfeasibleError, PlanningInputError
 from nexus_core.app.planning.tools import _monte_carlo_decumulation_tool, _solve_goal_tool
 from nexus_core.data.providers import PriceBar
+from nexus_core.engine.planning import tables as planning_tables
+from nexus_core.engine.planning.tables import _REFERENCE_TAX_TABLE_VERSION_BY_YEAR
 
 
 class _FakeRegimeEngine:
@@ -1310,7 +1312,7 @@ def test_analyze_roth_conversion_gateway() -> None:
     assert body["snapshot"]["irmaa_table_source"] == "engine_reference"
     assert "Federal tax table version: federal-income-tax-reference-2026-v2." in body["assumptions"]
     assert (
-        "IRMAA table version: irmaa-reference-2025-married_joint-illustrative-v1."
+        "IRMAA table version: irmaa-reference-2027-married_joint-illustrative-v1."
         in body["assumptions"]
     )
     assert body["disclaimer"]  # disclaimer attached
@@ -1324,7 +1326,7 @@ def test_sequence_conversions_gateway() -> None:
     assert body["total_recommended"] > 0
     assert body["bracketTableYear"] == 2026
     assert body["bracketTableVersion"] == "federal-income-tax-reference-2026-v2"
-    assert body["irmaaTableVersion"] == "irmaa-reference-2025-married_joint-illustrative-v1"
+    assert body["irmaaTableVersion"] == "irmaa-reference-2027-married_joint-illustrative-v1"
 
 
 def test_irmaa_headroom_gateway() -> None:
@@ -1342,7 +1344,7 @@ def test_irmaa_headroom_gateway() -> None:
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["target_premium_year"] == 2028
-    assert body["tiers_source_year"] == 2025
+    assert body["tiers_source_year"] == 2027
     assert "irmaa_safe_headroom" in body
 
 
@@ -1985,3 +1987,269 @@ def test_solve_goal_rejects_invalid_base_body_400() -> None:
     r = _client().post("/mcp/tools/solve_goal", json=bad)
     assert r.status_code == 400
     assert "sums to" in r.text
+
+
+# --- tax-table year fallback (audit 2026-11-30 item 9) ----------------------
+
+_YEAR_AFTER_NEWEST_TAX_TABLE = max(_REFERENCE_TAX_TABLE_VERSION_BY_YEAR) + 1
+
+
+def _tax_year_cases(year: int) -> list[tuple[str, dict[str, Any], tuple[str, ...]]]:
+    """(tool, body for ``year``, path to the reported table year) per tax tool."""
+    return [
+        (
+            "tax_bracket_headroom",
+            {"taxableIncome": 100_000, "filingStatus": "single", "year": year},
+            ("taxTableYear",),
+        ),
+        ("roth_conversion", {**_ROTH, "year": year}, ("taxTableYear",)),
+        (
+            "tax_aware_withdrawal",
+            {
+                "year": year,
+                "filingStatus": "married_joint",
+                "accounts": [
+                    {"type": "taxable", "balance": 200_000, "allocation": {"x": 1.0}},
+                    {"type": "traditional", "balance": 800_000, "allocation": {"x": 1.0}},
+                ],
+                "grossNeed": 120_000,
+                "age": 65,
+                "otherTaxableIncome": 0,
+            },
+            ("taxTableYear",),
+        ),
+        (
+            "project_cash_flow",
+            {
+                "currentAge": 40,
+                "retirementAge": 65,
+                "terminalAge": 41,
+                "currentIncome": 100_000,
+                "currentExpenses": 40_000,
+                "currentPortfolio": 0,
+                "filingStatus": "married_joint",
+                "taxYear": year,
+            },
+            ("assumptions", "taxTableYear"),
+        ),
+        (
+            "income_layering",
+            {
+                "currentAge": 64,
+                "terminalAge": 66,
+                "retirementAge": 65,
+                "earnedIncome": 120_000,
+                "spendingTarget": 70_000,
+                "filingStatus": "single",
+                "accountBalances": {"taxable": 50_000, "traditional": 250_000, "roth": 25_000},
+                "accountReturns": {"taxable": 0.03, "traditional": 0.03, "roth": 0.03},
+                "taxYear": year,
+            },
+            ("assumptions", "taxTableYear"),
+        ),
+        (
+            "inherited_ira_analysis",
+            {
+                "inheritedBalance": 300_000.0,
+                "beneficiaryOrdinaryIncome": 90_000.0,
+                "filingStatus": "single",
+                "annualReturn": 0.04,
+                "beneficiaryType": "other_designated_beneficiary",
+                "taxYear": year,
+            },
+            ("taxTableYear",),
+        ),
+        (
+            "sequence_conversions",
+            {
+                "contract": {
+                    **_ROTH_CONTRACT,
+                    "tax_year": year,
+                    "intent": {"target_rule": "fill_to_irmaa_tier", "years": [year, year + 1]},
+                }
+            },
+            ("bracketTableYear",),
+        ),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("tool", "body", "path"),
+    _tax_year_cases(_YEAR_AFTER_NEWEST_TAX_TABLE),
+    ids=[case[0] for case in _tax_year_cases(_YEAR_AFTER_NEWEST_TAX_TABLE)],
+)
+def test_year_after_newest_tax_table_runs_and_reports_table_year_used(
+    tool: str, body: dict[str, Any], path: tuple[str, ...]
+) -> None:
+    r = _client().post(f"/api/planning/tools/{tool}", json=body)
+    assert r.status_code == 200, r.text
+    reported: Any = r.json()
+    for key in path:
+        reported = reported[key]
+    assert reported == max(_REFERENCE_TAX_TABLE_VERSION_BY_YEAR)
+
+
+@pytest.mark.parametrize(
+    ("tool", "body", "path"),
+    _tax_year_cases(2027),
+    ids=[case[0] for case in _tax_year_cases(2027)],
+)
+def test_2027_request_uses_the_2027_tax_table(
+    tool: str, body: dict[str, Any], path: tuple[str, ...]
+) -> None:
+    r = _client().post(f"/api/planning/tools/{tool}", json=body)
+    assert r.status_code == 200, r.text
+    reported: Any = r.json()
+    for key in path:
+        reported = reported[key]
+    assert reported == 2027
+
+
+# CMS fact sheets "2026 / 2027 Medicare Parts A & B Premiums and Deductibles"
+# (cms.gov/newsroom/fact-sheets/2026-medicare-parts-b-premiums-deductibles and
+# .../2027-medicare-parts-b-premiums-deductibles, fetched 2026-11-30): per tier,
+# (MAGI floor, Part B monthly adjustment, Part D monthly adjustment).
+_CMS_IRMAA_TIERS: dict[tuple[int, str], list[tuple[float, float, float]]] = {
+    (2026, "single"): [
+        (109_000, 81.20, 14.50),
+        (137_000, 202.90, 37.50),
+        (171_000, 324.60, 60.40),
+        (205_000, 446.30, 83.30),
+        (500_000, 487.00, 91.00),
+    ],
+    (2026, "mfj"): [
+        (218_000, 81.20, 14.50),
+        (274_000, 202.90, 37.50),
+        (342_000, 324.60, 60.40),
+        (410_000, 446.30, 83.30),
+        (750_000, 487.00, 91.00),
+    ],
+    (2026, "mfs"): [(109_000, 446.30, 83.30), (391_000, 487.00, 91.00)],
+    (2027, "single"): [
+        (112_000, 83.70, 15.40),
+        (141_000, 209.40, 39.70),
+        (177_000, 335.00, 64.00),
+        (212_000, 460.60, 88.30),
+        (500_000, 502.40, 96.40),
+    ],
+    (2027, "mfj"): [
+        (224_000, 83.70, 15.40),
+        (282_000, 209.40, 39.70),
+        (354_000, 335.00, 64.00),
+        (424_000, 460.60, 88.30),
+        (750_000, 502.40, 96.40),
+    ],
+    (2027, "mfs"): [(112_000, 460.60, 88.30), (388_000, 502.40, 96.40)],
+}
+
+
+@pytest.mark.parametrize(
+    ("premium_year", "filing_status"),
+    list(_CMS_IRMAA_TIERS),
+    ids=[f"{y}-{fs}" for y, fs in _CMS_IRMAA_TIERS],
+)
+def test_irmaa_for_a_premium_year_uses_that_years_cms_tiers(
+    premium_year: int, filing_status: str
+) -> None:
+    tiers = _CMS_IRMAA_TIERS[(premium_year, filing_status)]
+    for index, (floor, part_b, part_d) in enumerate(tiers, start=1):
+        r = _client().post(
+            "/api/planning/tools/irmaa_headroom",
+            json={
+                "filing_status": filing_status,
+                "target_premium_year": premium_year,
+                "magi_ex_conversion": floor + 1,
+                "per_person": 1,
+                "inflation": 0.03,
+                "buffer": 0,
+            },
+        )
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["tiers_source_year"] == premium_year
+        assert body["current_tier_index"] == index
+        assert body["projected_current_floor"] == floor
+        assert body["current_annual_surcharge"] == pytest.approx((part_b + part_d) * 12)
+
+
+# --- IRMAA tier year and table-year lines in the Roth/IRMAA analysis --------
+
+_IRMAA_REGISTRIES = (
+    planning_tables._REFERENCE_IRMAA_TIERS_BY_YEAR,
+    planning_tables._REFERENCE_IRMAA_SOURCE_BY_YEAR,
+    planning_tables._REFERENCE_IRMAA_LAST_VERIFIED_BY_YEAR,
+)
+
+
+def _register_irmaa_tiers(monkeypatch: pytest.MonkeyPatch, year: int) -> None:
+    """Register, for this test only, the newest tiers again under ``year``."""
+    newest = max(planning_tables._REFERENCE_IRMAA_TIERS_BY_YEAR)
+    for registry in _IRMAA_REGISTRIES:
+        monkeypatch.setitem(registry, year, registry[newest])
+
+
+def _roth_contract_for(tax_year: int) -> dict[str, Any]:
+    return {
+        **_ROTH_CONTRACT,
+        "tax_year": tax_year,
+        "intent": {"target_rule": "fill_to_irmaa_tier", "years": [tax_year, tax_year + 1]},
+    }
+
+
+def test_roth_analysis_never_uses_irmaa_tiers_newer_than_its_premium_year(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    newest = max(planning_tables._REFERENCE_IRMAA_TIERS_BY_YEAR)
+    tax_year = newest - 1  # first target premium year: newest + 1
+    _register_irmaa_tiers(monkeypatch, newest + 2)  # tiers after the target premium year
+    contract = _roth_contract_for(tax_year)
+
+    r = _client().post("/mcp/tools/analyze_roth_conversion", json={"contract": contract})
+    assert r.status_code == 200, _response_text(r)
+    body = r.json()
+    assert body["snapshot"]["irmaa_tiers_source_year"] == newest
+    assert body["years"][0]["irmaa"]["tiers_source_year"] == newest
+
+    r = _client().post("/mcp/tools/sequence_conversions", json={"contract": contract})
+    assert r.status_code == 200, r.text
+    assert r.json()["irmaaTiersSourceYear"] == newest
+
+
+def test_roth_analysis_for_a_later_year_names_the_table_years_used() -> None:
+    newest_tax = max(_REFERENCE_TAX_TABLE_VERSION_BY_YEAR)
+    newest_irmaa = max(planning_tables._REFERENCE_IRMAA_TIERS_BY_YEAR)
+    r = _client().post(
+        "/mcp/tools/analyze_roth_conversion", json={"contract": _roth_contract_for(2035)}
+    )
+    assert r.status_code == 200, _response_text(r)
+    body = r.json()
+    assert body["snapshot"]["bracket_table_year"] == newest_tax
+    assert body["snapshot"]["irmaa_tiers_source_year"] == newest_irmaa
+    assert body["years"][0]["recommended_amount"] > 0
+    assert (
+        f"Tax year 2035 uses the {newest_tax} federal tax tables, "
+        "the newest registered for that year or earlier."
+    ) in body["assumptions"]
+    assert (
+        f"IRMAA premium year 2037 uses the {newest_irmaa} IRMAA tiers, "
+        "the newest registered for that year or earlier."
+    ) in body["assumptions"]
+
+
+def test_roth_analysis_on_registered_years_has_no_table_year_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tax_year = _ROTH_CONTRACT["tax_year"]
+    assert tax_year in _REFERENCE_TAX_TABLE_VERSION_BY_YEAR
+    _register_irmaa_tiers(monkeypatch, tax_year + 2)  # the first target premium year
+    r = _client().post(
+        "/mcp/tools/analyze_roth_conversion", json={"contract": _roth_contract_for(tax_year)}
+    )
+    assert r.status_code == 200, _response_text(r)
+    body = r.json()
+    assert body["snapshot"]["irmaa_tiers_source_year"] == tax_year + 2
+    assert not [
+        line
+        for line in body["assumptions"]
+        if line.startswith(("Tax year ", "IRMAA premium year "))
+    ]

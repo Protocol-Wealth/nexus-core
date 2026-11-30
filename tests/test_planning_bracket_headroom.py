@@ -72,7 +72,7 @@ def test_target_at_top_rate_is_unbounded() -> None:
             r"\[0, 1\)",
         ),
         (
-            {"taxable_income": 100.0, "filing_status": "single", "year": 2027},
+            {"taxable_income": 100.0, "filing_status": "single", "year": 2025},
             "no reference federal tax table registered",
         ),
     ],

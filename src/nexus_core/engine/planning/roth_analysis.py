@@ -44,7 +44,14 @@ from .case import PLANNING_CONTRACT_VERSION, PlanningContract
 from .income_model import FederalPicture, federal_picture, marginal_ordinary_rate
 from .irmaa import irmaa_headroom
 from .rmd import rmd
-from .tables import AcaSituation, BracketTable, IrmaaTable, StateConversionRule
+from .tables import (
+    AcaSituation,
+    BracketTable,
+    IrmaaTable,
+    StateConversionRule,
+    irmaa_tiers_year_note,
+    tax_table_year_note,
+)
 from .tax import FilingStatus, rmd_start_age
 
 _CONV_TOL = 1.0  # dollar tolerance for the conversion-ceiling solver
@@ -87,6 +94,11 @@ def _fill_ceiling_taxable(brackets: list[tuple[float, float]], rate: float) -> f
 
 def _round(x: float) -> float:
     return round(x, 2)
+
+
+def irmaa_premium_year(tax_year: int) -> int:
+    """The Medicare premium year whose IRMAA ``tax_year``'s MAGI sets (N+2)."""
+    return tax_year + 2
 
 
 def analyze_roth_conversion(
@@ -135,6 +147,18 @@ def analyze_roth_conversion(
         growth_rate=growth_rate,
     )
     do_nothing = _do_nothing(contract, bracket_table, growth_rate=growth_rate)
+    table_year_notes = tuple(
+        note
+        for note in (
+            tax_table_year_note(contract.tax_year, bracket_table)
+            if bracket_table_source == "engine_reference"
+            else None,
+            irmaa_tiers_year_note(irmaa_premium_year(contract.tax_year), irmaa_table)
+            if irmaa_table_source == "engine_reference"
+            else None,
+        )
+        if note is not None
+    )
     snapshot = SnapshotMetadata(
         engine_version=_engine_version(),
         contract_version=PLANNING_CONTRACT_VERSION,
@@ -172,7 +196,8 @@ def analyze_roth_conversion(
             f"IRMAA table version: {irmaa_table.table_version}.",
             f"IRMAA table source: {irmaa_table.source}; last verified "
             f"{irmaa_table.last_verified or 'caller-provided'}.",
-        ),
+        )
+        + table_year_notes,
         disclaimer=MC_DISCLAIMER,
     )
 
@@ -287,7 +312,7 @@ def _analyze_year(
 ) -> YearAnalysis:
     income = contract.income_ex_conversion
     ages = contract.ages_in(year)
-    target_premium_year = year + 2
+    target_premium_year = irmaa_premium_year(year)
     n_seniors = sum(1 for by in contract.birth_years if year - by >= bracket_table.senior_age)
     per_person = max(
         contract.medicare_enrolled,
@@ -717,4 +742,4 @@ _ASSUMPTIONS: tuple[str, ...] = (
 )
 
 
-__all__ = ["analyze_roth_conversion", "sequence_conversions"]
+__all__ = ["analyze_roth_conversion", "irmaa_premium_year", "sequence_conversions"]

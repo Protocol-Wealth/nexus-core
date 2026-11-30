@@ -75,10 +75,10 @@ def test_tax_bracket_headroom_tool_stamps_table_version() -> None:
     assert out["taxTableVersion"] == "federal-income-tax-reference-2026-v2"
 
 
-def test_tax_bracket_headroom_tool_rejects_unregistered_year() -> None:
+def test_tax_bracket_headroom_tool_rejects_year_before_oldest_table() -> None:
     with pytest.raises(PlanningInputError, match="no reference federal tax table registered"):
         tax_bracket_headroom_tool(
-            {"taxableIncome": 100_000, "filingStatus": "single", "year": 2027}
+            {"taxableIncome": 100_000, "filingStatus": "single", "year": 2025}
         )
 
 
@@ -97,12 +97,12 @@ def test_irmaa_headroom_tool_stamps_table_version() -> None:
     assert out["irmaaTableVersion"] == "irmaa-reference-2025-single-illustrative-v1"
 
 
-def test_irmaa_headroom_tool_rejects_unregistered_source_year() -> None:
+def test_irmaa_headroom_tool_rejects_source_year_before_oldest_table() -> None:
     with pytest.raises(PlanningInputError, match="no reference IRMAA table registered"):
         irmaa_headroom_tool(
             {
                 "filing_status": "single",
-                "source_year": 2026,
+                "source_year": 2024,
                 "target_premium_year": 2028,
                 "magi_ex_conversion": 95_000,
                 "per_person": 1,
@@ -128,7 +128,7 @@ def test_project_cash_flow_tool_stamps_tax_table_version() -> None:
     assert out["assumptions"]["taxTableVersion"] == ("federal-income-tax-reference-2026-v2")
 
 
-def test_project_cash_flow_tool_rejects_unregistered_tax_year() -> None:
+def test_project_cash_flow_tool_rejects_tax_year_before_oldest_table() -> None:
     with pytest.raises(PlanningInputError, match="no reference federal tax table registered"):
         project_cash_flow_tool(
             {
@@ -138,6 +138,6 @@ def test_project_cash_flow_tool_rejects_unregistered_tax_year() -> None:
                 "currentIncome": 100_000,
                 "currentExpenses": 40_000,
                 "currentPortfolio": 0,
-                "taxYear": 2027,
+                "taxYear": 2025,
             }
         )
