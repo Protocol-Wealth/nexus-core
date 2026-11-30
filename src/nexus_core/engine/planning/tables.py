@@ -420,7 +420,7 @@ class EducationVehicleRule:
 # --- illustrative reference factories (NOT for production use as-is) --------
 
 # Illustrative current-basis figures. These reference registries are explicit by
-# year. A year after the newest entry uses the newest entry and the returned
+# year. A year with no entry uses the newest entry before it and the returned
 # table states that year (see ``_registered_year``); a year before the oldest
 # entry fails closed.
 _REFERENCE_TAX_TABLE_VERSION_BY_YEAR: dict[int, str] = {
@@ -611,25 +611,44 @@ class TaxTableProvider(Protocol):
 def _registered_year(year: int, registered: Iterable[int], missing: str) -> int:
     """The registered table year that serves a request for ``year``.
 
-    A registered year serves itself. A year after the newest registered table is
-    served by the newest table: the returned table carries its own year, so every
-    result shows which year's figures it used. A year before the oldest table (or
-    an unregistered gap year) fails closed with ``missing`` in the error.
+    A registered year serves itself. Any other year is served by the newest table
+    registered before it, never by a later one: the returned table carries its
+    own year, so every result shows which year's figures it used. A year before
+    the oldest table fails closed with ``missing`` in the error.
     """
     years = sorted(registered)
-    if year in years:
-        return year
-    if years and year > years[-1]:
-        return years[-1]
+    at_or_before = [y for y in years if y <= year]
+    if at_or_before:
+        return at_or_before[-1]
     available = ", ".join(str(y) for y in years)
     raise TableError(f"{missing}; available years: {available}")
+
+
+def tax_table_year_note(tax_year: int, table: BracketTable) -> str | None:
+    """The assumption line for a reference ``table`` serving another ``tax_year``."""
+    if table.year == tax_year:
+        return None
+    return (
+        f"Tax year {tax_year} uses the {table.year} federal tax tables, "
+        "the newest registered for that year or earlier."
+    )
+
+
+def irmaa_tiers_year_note(premium_year: int, table: IrmaaTable) -> str | None:
+    """The assumption line for reference IRMAA tiers serving another ``premium_year``."""
+    if table.source_year == premium_year:
+        return None
+    return (
+        f"IRMAA premium year {premium_year} uses the {table.source_year} IRMAA tiers, "
+        "the newest registered for that year or earlier."
+    )
 
 
 class ReferenceTaxTableProvider:
     """Built-in illustrative provider for tests, demos, and keyless public tools.
 
-    A request for a year after the newest registered table gets the newest table,
-    whose ``year`` / ``source_year`` says which year was used.
+    A request for a year with no registered table gets the newest table before
+    it, whose ``year`` / ``source_year`` says which year was used.
     """
 
     def bracket_table(self, year: int) -> BracketTable:
@@ -1019,9 +1038,11 @@ __all__ = [
     "StateTreatment",
     "TableError",
     "TaxTableProvider",
+    "irmaa_tiers_year_note",
     "reference_aca_situation",
     "reference_bracket_table",
     "reference_education_vehicle_rules",
     "reference_irmaa_table",
     "reference_state_rule",
+    "tax_table_year_note",
 ]

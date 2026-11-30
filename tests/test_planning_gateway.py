@@ -21,6 +21,7 @@ from nexus_core.app.planning import gateway as planning_gateway
 from nexus_core.app.planning.contract import PlanningInfeasibleError, PlanningInputError
 from nexus_core.app.planning.tools import _monte_carlo_decumulation_tool, _solve_goal_tool
 from nexus_core.data.providers import PriceBar
+from nexus_core.engine.planning import tables as planning_tables
 from nexus_core.engine.planning.tables import _REFERENCE_TAX_TABLE_VERSION_BY_YEAR
 
 
@@ -2169,3 +2170,86 @@ def test_irmaa_for_a_premium_year_uses_that_years_cms_tiers(
         assert body["current_tier_index"] == index
         assert body["projected_current_floor"] == floor
         assert body["current_annual_surcharge"] == pytest.approx((part_b + part_d) * 12)
+
+
+# --- IRMAA tier year and table-year lines in the Roth/IRMAA analysis --------
+
+_IRMAA_REGISTRIES = (
+    planning_tables._REFERENCE_IRMAA_TIERS_BY_YEAR,
+    planning_tables._REFERENCE_IRMAA_SOURCE_BY_YEAR,
+    planning_tables._REFERENCE_IRMAA_LAST_VERIFIED_BY_YEAR,
+)
+
+
+def _register_irmaa_tiers(monkeypatch: pytest.MonkeyPatch, year: int) -> None:
+    """Register, for this test only, the newest tiers again under ``year``."""
+    newest = max(planning_tables._REFERENCE_IRMAA_TIERS_BY_YEAR)
+    for registry in _IRMAA_REGISTRIES:
+        monkeypatch.setitem(registry, year, registry[newest])
+
+
+def _roth_contract_for(tax_year: int) -> dict[str, Any]:
+    return {
+        **_ROTH_CONTRACT,
+        "tax_year": tax_year,
+        "intent": {"target_rule": "fill_to_irmaa_tier", "years": [tax_year, tax_year + 1]},
+    }
+
+
+def test_roth_analysis_never_uses_irmaa_tiers_newer_than_its_premium_year(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    newest = max(planning_tables._REFERENCE_IRMAA_TIERS_BY_YEAR)
+    tax_year = newest - 1  # first target premium year: newest + 1
+    _register_irmaa_tiers(monkeypatch, newest + 2)  # tiers after the target premium year
+    contract = _roth_contract_for(tax_year)
+
+    r = _client().post("/mcp/tools/analyze_roth_conversion", json={"contract": contract})
+    assert r.status_code == 200, _response_text(r)
+    body = r.json()
+    assert body["snapshot"]["irmaa_tiers_source_year"] == newest
+    assert body["years"][0]["irmaa"]["tiers_source_year"] == newest
+
+    r = _client().post("/mcp/tools/sequence_conversions", json={"contract": contract})
+    assert r.status_code == 200, r.text
+    assert r.json()["irmaaTiersSourceYear"] == newest
+
+
+def test_roth_analysis_for_a_later_year_names_the_table_years_used() -> None:
+    newest_tax = max(_REFERENCE_TAX_TABLE_VERSION_BY_YEAR)
+    newest_irmaa = max(planning_tables._REFERENCE_IRMAA_TIERS_BY_YEAR)
+    r = _client().post(
+        "/mcp/tools/analyze_roth_conversion", json={"contract": _roth_contract_for(2035)}
+    )
+    assert r.status_code == 200, _response_text(r)
+    body = r.json()
+    assert body["snapshot"]["bracket_table_year"] == newest_tax
+    assert body["snapshot"]["irmaa_tiers_source_year"] == newest_irmaa
+    assert body["years"][0]["recommended_amount"] > 0
+    assert (
+        f"Tax year 2035 uses the {newest_tax} federal tax tables, "
+        "the newest registered for that year or earlier."
+    ) in body["assumptions"]
+    assert (
+        f"IRMAA premium year 2037 uses the {newest_irmaa} IRMAA tiers, "
+        "the newest registered for that year or earlier."
+    ) in body["assumptions"]
+
+
+def test_roth_analysis_on_registered_years_has_no_table_year_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tax_year = _ROTH_CONTRACT["tax_year"]
+    assert tax_year in _REFERENCE_TAX_TABLE_VERSION_BY_YEAR
+    _register_irmaa_tiers(monkeypatch, tax_year + 2)  # the first target premium year
+    r = _client().post(
+        "/mcp/tools/analyze_roth_conversion", json={"contract": _roth_contract_for(tax_year)}
+    )
+    assert r.status_code == 200, _response_text(r)
+    body = r.json()
+    assert body["snapshot"]["irmaa_tiers_source_year"] == tax_year + 2
+    assert not [
+        line
+        for line in body["assumptions"]
+        if line.startswith(("Tax year ", "IRMAA premium year "))
+    ]

@@ -90,6 +90,7 @@ from ...engine.planning.regime import (
     to_generic_regime,
     transition_matrix,
 )
+from ...engine.planning.roth_analysis import irmaa_premium_year
 from ...engine.planning.tables import (
     AcaSituation,
     BracketTable,
@@ -3202,7 +3203,13 @@ def _resolve_tables(
         if body.get("irmaa_table") is not None:
             it, it_src = IrmaaTable.from_dict(body["irmaa_table"]), "caller_provided"
         else:
-            it, it_src = reference_irmaa_table(contract.engine_filing_status), "engine_reference"
+            # The tiers for the first conversion's premium year (or the newest
+            # before it); later premium years project those tiers forward.
+            it = reference_irmaa_table(
+                contract.engine_filing_status,
+                source_year=irmaa_premium_year(contract.tax_year),
+            )
+            it_src = "engine_reference"
         if body.get("state_rule") is not None:
             sr: StateConversionRule | None = StateConversionRule.from_dict(body["state_rule"])
             sr_src = "caller_provided"
