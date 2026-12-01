@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **`rmd()` refuses an age above 120.** The Uniform Lifetime Table's last row is
+  "120 and older"; an age above it used to clamp to that row (divisor 2.0), so a
+  birth year passed as the age (e.g. `1950`) returned half the balance. It now
+  raises `ValueError`, which the HTTP planning tools route returns as a 400 input
+  error and MCP as a tool error. Ages 0 to 120 are unchanged. `rmd_factor` still
+  clamps, for the multi-year projections that run past age 120.
 - **RMD money path uses ``decimal.Decimal``.** `rmd()` now divides the prior-year
   balance by the Uniform Lifetime Table factor in Decimal, then quantizes the
   amount to cents and the effective rate to four decimal places with
