@@ -28,6 +28,12 @@ from typing import Any
 
 from .tax import RMD_START_AGE_POLICY_VERSION, rmd_factor, rmd_start_age
 
+#: Oldest age the calculator accepts: the Uniform Lifetime Table's last row is
+#: "120 and older". An age above it is refused, not clamped to that row, so a
+#: birth year or calendar year passed as an age (e.g. 1950) is an error rather
+#: than a 50% distribution.
+MAX_RMD_AGE = 120
+
 _CENTS = Decimal("0.01")
 _RATE_PLACES = Decimal("0.0001")
 
@@ -75,10 +81,16 @@ def rmd(*, age: int, balance: float | Decimal, birth_year: int | None = None) ->
         age), and the implied ``effectiveRate`` (rmdAmount / balance).
 
     Raises:
-        ValueError: On a negative age or balance.
+        ValueError: On a negative age, an age above ``MAX_RMD_AGE`` (120), or a
+            negative balance.
     """
     if age < 0:
         raise ValueError("age must be non-negative")
+    if age > MAX_RMD_AGE:
+        raise ValueError(
+            f"age must be at most {MAX_RMD_AGE} (the table's last row); got {age!r}. "
+            "Pass the owner's age at year end, not a birth year."
+        )
     balance_dec = _as_money(balance, name="balance")
 
     start_age = rmd_start_age(birth_year)
@@ -98,4 +110,4 @@ def rmd(*, age: int, balance: float | Decimal, birth_year: int | None = None) ->
     }
 
 
-__all__ = ["rmd"]
+__all__ = ["MAX_RMD_AGE", "rmd"]

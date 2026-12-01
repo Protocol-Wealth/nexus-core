@@ -89,6 +89,18 @@ def test_rmd_above_100_uses_its_own_row() -> None:
     assert out["rmdAmount"] == round(100_000.0 / 4.6, 2)
 
 
+def test_rmd_age_76_born_1950() -> None:
+    out = rmd(age=76, balance=3_000_000.0, birth_year=1950)
+    assert out["distributionPeriod"] == 23.7
+    assert out["rmdAmount"] == 126_582.28
+
+
+def test_rmd_age_120_uses_the_last_row() -> None:
+    out = rmd(age=120, balance=3_000_000.0)
+    assert out["distributionPeriod"] == 2.0
+    assert out["rmdAmount"] == 1_500_000.0
+
+
 def test_zero_balance() -> None:
     out = rmd(age=75, balance=0.0)
     assert out["rmdAmount"] == 0.0
@@ -99,6 +111,9 @@ def test_zero_balance() -> None:
     ("kwargs", "match"),
     [
         ({"age": -1, "balance": 100.0}, "age must be non-negative"),
+        # A birth year typed as an age once returned the 120 row (50%).
+        ({"age": 1950, "balance": 3_000_000.0, "birth_year": 1950}, "age must be at most 120"),
+        ({"age": 121, "balance": 3_000_000.0}, "age must be at most 120"),
         ({"age": 75, "balance": -1.0}, "balance must be non-negative"),
     ],
 )

@@ -1008,6 +1008,13 @@ def test_rmd_negative_balance_400() -> None:
     assert "balance" in r.text
 
 
+def test_rmd_birth_year_as_age_is_refused() -> None:
+    body = {"contractVersion": "0.1.0", "age": 1950, "balance": 3_000_000, "birthYear": 1950}
+    r = _client().post("/api/planning/tools/rmd", json=body)
+    assert r.status_code == 400
+    assert "age must be at most 120" in r.text
+
+
 def test_tax_bracket_headroom_happy_path() -> None:
     r = _client().post(
         "/mcp/tools/tax_bracket_headroom",
