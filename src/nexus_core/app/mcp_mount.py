@@ -198,8 +198,9 @@ _PLANNING_TOOL_DESCRIPTIONS = {
     ),
     "rmd": (
         "Required Minimum Distribution: IRS Uniform Lifetime Table RMD for a "
-        "traditional account given age + prior-year-end balance, with optional "
-        "birthYear start-age policy. JSON request object in `body`."
+        "traditional account given age (the owner's age at year end, 0-120; "
+        "never a birth year) + prior-year-end balance, with optional birthYear "
+        "start-age policy. JSON request object in `body`."
     ),
     "tax_bracket_headroom": (
         "Tax-bracket headroom / Roth-fill: marginal bracket + ordinary-income "
