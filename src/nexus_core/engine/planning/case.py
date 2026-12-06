@@ -4,7 +4,8 @@
 
 This module is the **canonical, language-neutral input contract** for the
 Roth-conversion + IRMAA planning capability. It is the ABI between the engine
-(nexus-core, Python), the planning UI (pwplan-core, React), and the
+(nexus-core, Python), the shared contract package (pwos-core
+``@protocolwealthos/planning-contract``), and the
 application/workflow layer (pw-api, which brokers calls and owns the
 identity↔de-identified boundary, HITL, and retention).
 
@@ -64,7 +65,7 @@ from .tax import FilingStatus
 
 #: Semver for the PlanningContract + RothConversionAnalysis shapes. Bump the
 #: MAJOR on any breaking change to either; coordinate across nexus-core /
-#: pwos-core / pwplan-core and record it in every CHANGELOG.
+#: pwos-core and record it in every CHANGELOG.
 PLANNING_CONTRACT_VERSION = "1.1.0"
 
 #: Filing statuses the contract accepts. Deliberately narrower than the engine's

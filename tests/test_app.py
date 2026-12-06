@@ -90,9 +90,9 @@ def test_mcp_guide_connection_details() -> None:
     assert "not investment, tax, legal, or financial advice" in html.lower()
 
 
-def test_mcp_guide_documents_pwplan_core_integration() -> None:
+def test_mcp_guide_documents_planning_rest_integration() -> None:
     html = render_mcp_guide()
-    assert "Connecting pwplan-core to nexus-core" in html
+    assert "Calling the planning tools over REST" in html
     # All planning tool ids are listed for the browser consumer.
     for tool_id in (
         "monte_carlo_decumulation",

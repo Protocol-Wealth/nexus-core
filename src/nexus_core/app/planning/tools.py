@@ -3288,7 +3288,7 @@ def build_tool_handlers(
 ) -> dict[str, ToolHandler]:
     """Construct the planning tool registry with its data dependencies injected.
 
-    Tool ids MUST match the pwplan-core wire contract exactly.
+    Tool ids MUST match the planning wire contract exactly.
     """
 
     def correlation_matrix_tool(body: dict[str, Any]) -> dict[str, Any]:

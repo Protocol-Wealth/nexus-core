@@ -28,7 +28,11 @@ jobs:
           cache: 'pip'
 
       - name: Install pip-licenses
-        run: pip install pip-licenses
+        # Pinned: 6.0.x reports the full license text for scipy, which embeds
+        # the bundled GCC runtime's "GPL-3.0-or-later WITH GCC-exception-3.1"
+        # notice and trips the substring check below. 5.5.5 is the last
+        # version this check passed with on main (2026-12-02, scipy 1.18.1).
+        run: pip install pip-licenses==5.5.5
 
       - name: Install project dependencies (if pyproject.toml exists)
         run: |

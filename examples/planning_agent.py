@@ -6,7 +6,7 @@ A minimal, PII-free agent that lets Claude orchestrate nexus-core's regime and
 planning tools to answer a retirement question end to end: read the current
 macro regime, pull *real* capital-market assumptions, run a Monte Carlo
 decumulation on those assumptions, and sketch a tax-aware withdrawal — the same
-"real data, fake clients" flow the pwplan-core UI drives, but conversational.
+"real data, fake clients" flow a planning UI drives, but conversational.
 
 It talks to the PUBLIC hosted server at ``nexusmcp.site/mcp`` (no account, no
 key, read-only), so you do NOT need to install or run nexus-core to try it.
@@ -59,7 +59,7 @@ SYSTEM_PROMPT = (
     "'emf_regime', and the user's de-identified portfolio.\n"
     "  4. If asked about withdrawals, use tax_aware_withdrawal.\n"
     "The planning tools take the request as a single JSON object in a `body` "
-    "argument matching the pwplan-core wire contract (contractVersion 0.1.0). "
+    "argument matching the planning wire contract (contractVersion 0.1.0). "
     "Plan on age, never date of birth; never invent or request identity fields. "
     "Report the success probability and the regime context plainly, and always "
     "note these are illustrative model results, not advice or a guarantee."
