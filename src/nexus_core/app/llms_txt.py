@@ -65,7 +65,7 @@ pair (`BTC-USD`); crypto *options* use a Deribit code (`BTC`, `ETH`, `SOL`).
 - **Accounting** (`price_history`, `decode_onchain_events`, `compute_cost_basis`, `onchain_pnl_report`) — four de-identified pricing, event-ledger, account-scoped FIFO, and realized-PnL calculations in native MCP full mode. The hosted demo profile excludes them; restricted REST exposes the same handlers under contract `0.2.0`.
 - **Meta** (`health`, `describe`) — upstream status + the tool catalog/symbology.
 
-## Planning over REST (pwplan-core contract v0.1.0)
+## Planning over REST (planning contract v0.1.0)
 - Handshake: `GET https://nexusmcp.site/api/planning/tools` → `{ "contractVersion": "0.1.0", "tools": [...] }`. Confirm `contractVersion` before sending work.
 - Invoke: `POST https://nexusmcp.site/api/planning/tools/{tool_id}` with a JSON body. Every success echoes `contractVersion`. Errors are plain text (400 invalid, 404 unknown tool, 422 infeasible). Legacy `/mcp/tools` aliases remain for older clients.
 - PII-free by construction: send `age`, never date of birth; no name/email/SSN/address (rejected 400).

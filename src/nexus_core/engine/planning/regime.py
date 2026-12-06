@@ -2,7 +2,7 @@
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 """Regime taxonomy, transition structure, and path simulation for planning.
 
-The pwplan-core contract uses a generic market-cycle ``Regime`` vocabulary
+The planning contract uses a generic market-cycle ``Regime`` vocabulary
 (``expansion | inflationary | deflationary | stagflation | crisis``). nexus-core's
 ``RegimeEngine`` classifies into the canonical EMF regimes
 (``GROWTH | TRANSITION | HARD_ASSET | DEFLATION | REPRESSION``); :data:`_EMF_TO_GENERIC`
@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import numpy as np
 
-#: Generic planning regimes (the pwplan-core contract vocabulary), in order.
+#: Generic planning regimes (the planning contract vocabulary), in order.
 GENERIC_REGIMES: tuple[str, ...] = (
     "expansion",
     "inflationary",

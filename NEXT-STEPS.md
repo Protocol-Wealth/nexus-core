@@ -32,11 +32,10 @@
   require `NEXUS_ACCESS_MODE=restricted` + `NEXUS_API_KEYS`. Remote MCP clients
   may use transparent OAuth with no user login. Deployed to Cloud Run at
   `nexusmcp.site`.
-- **Three sibling repos:** `nexus-core` (this — the engine + public API/MCP),
-  `pwplan-core` (a thin PII-free **planning** UI that calls this engine's planning
-  tools), and `pw-demo` (the public **demo site** at pwdemo.com — browser + chat
+- **Sibling repos:** `nexus-core` (this — the engine + public API/MCP) and
+  `pw-demo` (the public **demo site** at pwdemo.com — browser + chat
   surface that calls this engine's REST/MCP directly). Crypto-options UI work
-  happens in **pw-demo**, not here and not pwplan-core.
+  happens in **pw-demo**, not here.
 - **Layout:** pure math in `src/nexus_core/engine/`; data adapters in
   `src/nexus_core/data/`; the FastAPI app + routers in `src/nexus_core/app/`; the
   MCP server in `src/nexus_core/mcp/server/app.py`. Engine functions are pure and
@@ -230,7 +229,7 @@ deliberately generalized.
 
 Slice 1 has landed the pure engine layer for the first three bridge functions.
 If accepted, Slice 2 should add MCP/REST wrappers and tests without changing the
-raw-data boundary. Future `pwplan-core` work should consume only synthetic or
+raw-data boundary. Future planning-UI work should consume only synthetic or
 de-identified outputs from those wrappers.
 
 ### Planning assumptions provenance (#198)

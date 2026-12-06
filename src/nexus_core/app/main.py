@@ -133,7 +133,7 @@ _OPENAPI_TAGS = [
     },
     {
         "name": "planning",
-        "description": "PII-free retirement-planning tools (pwplan-core contract). Public, browser-callable.",
+        "description": "PII-free retirement-planning tools (planning contract). Public, browser-callable.",
     },
     {
         "name": "accounting",

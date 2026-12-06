@@ -2,7 +2,7 @@
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 """Wire contract for the planning tool gateway.
 
-Defines the versioned contract shared with the pwplan-core consumer:
+Defines the versioned contract shared with planning consumers:
 
 - ``CONTRACT_VERSION`` — echoed in every successful response; the client rejects
   a mismatch.

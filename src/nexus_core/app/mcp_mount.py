@@ -43,7 +43,7 @@ from .planning.tools import build_tool_handlers as build_planning_tool_handlers
 from .scoring import build_scoring_context, build_scoring_framework
 
 #: One-line native-MCP descriptions for the planning tools. The full request
-#: shapes live in the pwplan-core wire contract; the tool takes the request as a
+#: shapes live in the planning wire contract; the tool takes the request as a
 #: JSON object in ``body``.
 _PLANNING_TOOL_DESCRIPTIONS = {
     "monte_carlo_decumulation": (

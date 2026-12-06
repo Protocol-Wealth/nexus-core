@@ -226,7 +226,7 @@ nexus-core mcp        # MCP server over stdio</code></pre>
   </ul>
   <div class="note">
     The planning tools take the request as a single JSON object in a
-    <code>body</code> argument, matching the pwplan-core wire contract
+    <code>body</code> argument, matching the planning wire contract
     (<code>contractVersion 0.1.0</code>). The client assembles it from your
     prompt; inputs are de-identified — age, never date of birth.
   </div>
@@ -239,12 +239,10 @@ npx @modelcontextprotocol/inspector {mcp_url}
 # local
 npx @modelcontextprotocol/inspector nexus-core mcp</code></pre>
 
-  <h2>Connecting pwplan-core to nexus-core</h2>
+  <h2>Calling the planning tools over REST</h2>
   <p>
-    <a href="https://github.com/Protocol-Wealth/pwplan-core" style="color:#c7d2fe">pwplan-core</a>
-    is the open-source, browser-based financial-planning shell. It runs entirely
-    in the browser and calls nexus-core's planning engine directly over HTTP —
-    no SDK. These are plain REST endpoints (distinct from the MCP transport
+    A browser-based planning client can call nexus-core's planning engine
+    directly over HTTP — no SDK. These are plain REST endpoints (distinct from the MCP transport
     above). Production callers can send a Nexus service API key through the
     REST/JSON boundary when restricted mode is enabled.
   </p>
@@ -302,8 +300,7 @@ npx @modelcontextprotocol/inspector nexus-core mcp</code></pre>
   <div class="note">
     <code>monte_carlo_decumulation</code> takes an optional <code>retirementAge</code>:
     the portfolio accumulates untouched until that age, then decumulates. Omit it
-    and the engine withdraws from <code>currentAge</code>; pwplan-core's UI defaults
-    the field to <strong>65</strong>. Optional <code>spendSchedule</code> entries
+    and the engine withdraws from <code>currentAge</code>. Optional <code>spendSchedule</code> entries
     adjust the gross spend after retirement age: <code>delta</code> adds a
     recurring bump/reduction over an age range, <code>override</code> replaces
     the base spend for an age range, and <code>one_time</code> adds a single
