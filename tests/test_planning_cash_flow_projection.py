@@ -514,3 +514,43 @@ def test_deficit_year_with_an_rmd_moves_cash_flow_and_balances_by_both() -> None
     assert out["aggregate"]["lifetimeWithdrawals"] == pytest.approx(
         sum(sum(r["withdrawalsByAccount"].values()) for r in out["years"]), abs=0.05
     )
+
+
+def test_scheduled_income_is_counted_only_during_its_inclusive_ages() -> None:
+    from nexus_core.engine.planning.income_layering import IncomeStream
+
+    result = project_cash_flow(
+        current_age=60,
+        retirement_age=63,
+        terminal_age=64,
+        current_income=0,
+        current_expenses=0,
+        current_portfolio=0,
+        income_streams=(IncomeStream("annuity", 2000.0, 61, 62),),
+    )
+    assert [(r["age"], r["scheduledIncome"]) for r in result["years"]] == [
+        (60, 0),
+        (61, 2000),
+        (62, 2000),
+        (63, 0),
+        (64, 0),
+    ]
+
+
+def test_partially_taxable_scheduled_income_preserves_full_cash_receipt() -> None:
+    from nexus_core.engine.planning.income_layering import IncomeStream
+
+    def year(portion: float) -> dict:
+        return project_cash_flow(
+            current_age=60,
+            retirement_age=60,
+            terminal_age=61,
+            current_income=0,
+            current_expenses=0,
+            current_portfolio=0,
+            income_streams=(IncomeStream("annuity", 90000, 60, taxable_portion_pct=portion),),
+        )["years"][0]
+
+    exempt, partial, ordinary = (year(p) for p in (0, 50, 100))
+    assert exempt["income"] == partial["income"] == ordinary["income"] == 90000
+    assert exempt["taxes"] == 0 < partial["taxes"] < ordinary["taxes"]
