@@ -523,8 +523,7 @@ def project_cash_flow(
             peak_net_worth = net_worth
             peak_net_worth_age = age
 
-        # Every taxed ordinary dollar, the forced RMD included, so the
-        # effective rate's denominator holds what its numerator taxed.
+        # Effective rate uses all cash income, including exempt stream receipts and forced RMDs.
         lifetime_income += base_gross + rmd_amount
         lifetime_expenses += expenses
         lifetime_ltc_shock_cost += ltc_shock_expense

@@ -529,3 +529,19 @@ def test_income_layering_schema_exposes_wire_shape() -> None:
     assert "residencyChange" in schema["properties"]["assumptions"]["properties"]
     assert "survivorActive" in schema["properties"]["years"]["items"]["properties"]
     assert "spouseSocialSecurityClaimAge" in schema["properties"]["assumptions"]["properties"]
+
+
+def test_taxable_portion_controls_pension_tax_while_full_receipts_fund_target() -> None:
+    taxes = []
+    for portion in (0, 50, 100):
+        row = income_layering(
+            current_age=65,
+            terminal_age=66,
+            spending_target=120_000,
+            filing_status="single",
+            income_streams=(IncomeStream("pension", 60_000, 65, taxable_portion_pct=portion),),
+            account_balances={"traditional": 0, "taxable": 0, "roth": 500_000},
+        )["years"][0]
+        taxes.append(next(layer["tax"] for layer in row["layers"] if layer["source"] == "pension"))
+        assert row["netIncome"] == pytest.approx(120_000, abs=0.02)
+    assert taxes[0] == 0 < taxes[1] < taxes[2]

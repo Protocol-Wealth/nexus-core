@@ -554,3 +554,29 @@ def test_partially_taxable_scheduled_income_preserves_full_cash_receipt() -> Non
     exempt, partial, ordinary = (year(p) for p in (0, 50, 100))
     assert exempt["income"] == partial["income"] == ordinary["income"] == 90000
     assert exempt["taxes"] == 0 < partial["taxes"] < ordinary["taxes"]
+    for row in (exempt, partial, ordinary):
+        assert row["portfolioBalance"] == pytest.approx(row["income"] - row["taxes"], abs=0.01)
+
+
+@pytest.mark.parametrize("portion", [0, 50, 100])
+@pytest.mark.parametrize("multi_account", [False, True])
+def test_scheduled_cash_funds_deficit_spending(portion: int, multi_account: bool) -> None:
+    from nexus_core.engine.planning.income_layering import IncomeStream
+
+    start = 200_000
+    balances = {"traditional": start, "taxable": 0, "roth": 0} if multi_account else None
+    row = project_cash_flow(
+        current_age=65,
+        retirement_age=65,
+        terminal_age=66,
+        current_income=0,
+        current_expenses=120_000,
+        current_portfolio=start,
+        expected_return=0,
+        account_balances=balances,
+        account_returns={key: 0 for key in balances} if balances else None,
+        income_streams=(IncomeStream("annuity", 60_000, 65, taxable_portion_pct=portion),),
+    )["years"][0]
+    assert row["portfolioBalance"] == pytest.approx(
+        start + row["income"] - row["taxes"] - row["expenses"], abs=0.02
+    )
