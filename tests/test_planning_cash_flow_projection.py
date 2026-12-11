@@ -574,7 +574,7 @@ def test_scheduled_cash_funds_deficit_spending(portion: int, multi_account: bool
         current_portfolio=start,
         expected_return=0,
         account_balances=balances,
-        account_returns={key: 0 for key in balances} if balances else None,
+        account_returns=dict.fromkeys(balances, 0) if balances else None,
         income_streams=(IncomeStream("annuity", 60_000, 65, taxable_portion_pct=portion),),
     )["years"][0]
     assert row["portfolioBalance"] == pytest.approx(
