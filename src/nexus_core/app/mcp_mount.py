@@ -109,7 +109,7 @@ _PLANNING_TOOL_DESCRIPTIONS = {
         "`currentPortfolio` or S8 `accountBalances` + optional `filingStatus`, "
         "`incomeGrowthRate`, `expenseInflationRate`, "
         "`healthcareInflationRate`, optional `ltcShock`, `expectedReturn`, "
-        "`retirementIncome`, `currentLiabilities`, `baseYear`. "
+        "`retirementIncome`, `incomeStreams` (age-bounded pension/annuity payments), `currentLiabilities`, `baseYear`. "
         "For S8 waterfall mode, optionally pass `accountBalances` split across "
         "taxable/traditional/roth, optional `accountReturns`, and optional early "
         "withdrawal penalty settings; existing single-bucket callers are unchanged. "

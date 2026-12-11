@@ -55,6 +55,7 @@ from datetime import date as _date
 from typing import Any
 
 from .healthcare import LongTermCareShock, ltc_shock_cost_by_age, ltc_shock_summary
+from .income_layering import IncomeStream, income_stream_amount, validate_income_streams
 from .tables import reference_bracket_table
 from .tax import FilingStatus, ordinary_tax, rmd_factor, rmd_start_age
 
@@ -248,6 +249,7 @@ def project_cash_flow(
     expense_inflation_rate: float = 0.025,
     expected_return: float = 0.05,
     retirement_income: float = 0.0,
+    income_streams: tuple[IncomeStream, ...] = (),
     current_liabilities: float = 0.0,
     base_year: int | None = None,
     tax_year: int = 2026,
@@ -275,6 +277,8 @@ def project_cash_flow(
         expense_inflation_rate: Annual spending inflation; also the COLA applied
             to ``retirement_income`` (> -1).
         expected_return: Annual portfolio return (> -1).
+        income_streams: Scheduled pension or annuity income, with inclusive
+            age bounds. Uses the income-layering ordinary-income assumption.
         retirement_income: Annual Social-Security/pension in today's dollars,
             paid from ``retirement_age`` on, COLA-grown (>= 0).
         current_liabilities: Total debt today, held flat across the projection
@@ -359,6 +363,7 @@ def project_cash_flow(
         raise ValueError("base_year must be an integer or omitted")
     if isinstance(tax_year, bool) or not isinstance(tax_year, int):
         raise ValueError("tax_year must be an integer")
+    validate_income_streams(income_streams)
     for name, value in (
         ("early_withdrawal_penalty_age", early_withdrawal_penalty_age),
         ("early_withdrawal_penalty_rate", early_withdrawal_penalty_rate),
@@ -412,7 +417,13 @@ def project_cash_flow(
         retired = age >= retirement_age
         earned_income = 0.0 if retired else current_income * (1.0 + income_growth_rate) ** k
         retire_income = retirement_income * (1.0 + expense_inflation_rate) ** k if retired else 0.0
-        base_ordinary = earned_income + retire_income
+        scheduled_income = sum(income_stream_amount(stream, age) for stream in income_streams)
+        exempt_income = sum(
+            income_stream_amount(stream, age) * ((100 - stream.taxable_portion_pct) / 100)
+            for stream in income_streams
+        )
+        base_gross = earned_income + retire_income + scheduled_income
+        base_ordinary = base_gross - exempt_income
         base_expenses = current_expenses * (1.0 + expense_inflation_rate) ** k
         ltc_shock_expense = ltc_shock_cost_by_age(ltc_shock, age=age, current_age=current_age)
         expenses = base_expenses + ltc_shock_expense
@@ -433,7 +444,7 @@ def project_cash_flow(
                 _multi_account_withdrawal_and_tax(
                     balances=balances,
                     base_ordinary=taxed_base,
-                    expenses=expenses,
+                    expenses=expenses - exempt_income,
                     filing_status=filing_status,
                     tax_year=tax_year,
                     age=age,
@@ -449,7 +460,7 @@ def project_cash_flow(
             penalty = 0.0
             withdrawal, tax = _withdrawal_and_tax(
                 base_ordinary=base_ordinary,
-                expenses=expenses,
+                expenses=expenses - exempt_income,
                 filing_status=filing_status,
                 tax_year=tax_year,
             )
@@ -457,7 +468,7 @@ def project_cash_flow(
         if withdrawal <= 0.0:
             # Surplus (or exactly covered): save it; it compounds from next year.
             # A forced RMD left over after tax and spending is reinvested here.
-            net_cash_flow = taxed_base - tax - expenses
+            net_cash_flow = base_gross + rmd_amount - tax - expenses
             if multi_account:
                 assert balances is not None
                 balances = {
@@ -512,9 +523,8 @@ def project_cash_flow(
             peak_net_worth = net_worth
             peak_net_worth_age = age
 
-        # Every taxed ordinary dollar, the forced RMD included, so the
-        # effective rate's denominator holds what its numerator taxed.
-        lifetime_income += base_ordinary + rmd_amount
+        # Effective rate uses all cash income, including exempt stream receipts and forced RMDs.
+        lifetime_income += base_gross + rmd_amount
         lifetime_expenses += expenses
         lifetime_ltc_shock_cost += ltc_shock_expense
         lifetime_taxes += tax
@@ -525,7 +535,8 @@ def project_cash_flow(
             "phase": "retirement" if retired else "accumulation",
             "earnedIncome": round(earned_income, 2),
             "retirementIncome": round(retire_income, 2),
-            "income": round(base_ordinary + rmd_amount, 2),
+            **({"scheduledIncome": round(scheduled_income, 2)} if income_streams else {}),
+            "income": round(base_gross + rmd_amount, 2),
             "expenses": round(expenses, 2),
             "taxes": round(tax, 2),
             "netCashFlow": round(net_cash_flow, 2),

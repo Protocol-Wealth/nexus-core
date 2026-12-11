@@ -748,6 +748,7 @@ def project_cash_flow_tool(body: dict[str, Any]) -> dict[str, Any]:
             expense_inflation_rate=expense_inflation_rate,
             expected_return=_optional_number(body, "expectedReturn", 0.05),
             retirement_income=_optional_number(body, "retirementIncome", 0.0),
+            income_streams=_parse_income_streams(body),
             current_liabilities=_optional_number(body, "currentLiabilities", 0.0),
             base_year=base_year,
             tax_year=2026 if tax_year is None else tax_year,
@@ -798,7 +799,7 @@ def _parse_income_streams(body: dict[str, Any]) -> tuple[IncomeStream, ...]:
         return ()
     if not isinstance(value, list):
         raise PlanningInputError("incomeStreams must be a list or omitted")
-    allowed = {"kind", "annualAmount", "startAge", "endAge", "colaRate"}
+    allowed = {"kind", "annualAmount", "startAge", "endAge", "colaRate", "taxablePortionPct"}
     streams: list[IncomeStream] = []
     for index, item in enumerate(value):
         if not isinstance(item, dict):
@@ -818,6 +819,7 @@ def _parse_income_streams(body: dict[str, Any]) -> tuple[IncomeStream, ...]:
                 annual_amount=_as_number(item, "annualAmount"),
                 start_age=_as_int(item, "startAge"),
                 end_age=_optional_int(item, "endAge"),
+                taxable_portion_pct=_optional_number(item, "taxablePortionPct", 100.0),
                 cola_rate=_optional_number(item, "colaRate", 0.0),
             )
         )

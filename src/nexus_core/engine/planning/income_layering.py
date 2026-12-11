@@ -73,6 +73,7 @@ class IncomeStream:
     start_age: int
     end_age: int | None = None
     cola_rate: float = 0.0
+    taxable_portion_pct: float = 100.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -206,7 +207,24 @@ def _household_ss_annual_at_age(
     return primary_own + spouse_payable
 
 
-def _stream_amount(stream: IncomeStream, age: int) -> float:
+def validate_income_streams(income_streams: tuple[IncomeStream, ...]) -> None:
+    for index, stream in enumerate(income_streams):
+        if not 0 <= stream.taxable_portion_pct <= 100:
+            raise ValueError(
+                f"income_streams[{index}].taxable_portion_pct must be between 0 and 100"
+            )
+        if stream.kind not in ("pension", "annuity"):
+            raise ValueError(f"income_streams[{index}].kind must be pension or annuity")
+        _check_non_negative(f"income_streams[{index}].annual_amount", stream.annual_amount)
+        _check_int(f"income_streams[{index}].start_age", stream.start_age)
+        if stream.end_age is not None:
+            _check_int(f"income_streams[{index}].end_age", stream.end_age)
+            if stream.end_age < stream.start_age:
+                raise ValueError(f"income_streams[{index}].end_age must be >= start_age")
+        _check_rate(f"income_streams[{index}].cola_rate", stream.cola_rate)
+
+
+def income_stream_amount(stream: IncomeStream, age: int) -> float:
     if age < stream.start_age:
         return 0.0
     if stream.end_age is not None and age > stream.end_age:
@@ -317,8 +335,8 @@ def _state_tax_by_source(
     filing_status: FilingStatus,
     earned: float,
     ss_gross: float,
-    pension_gross: float,
-    annuity_gross: float,
+    pension_taxable: float,
+    annuity_taxable: float,
     forced_rmd: float,
     discretionary_trad: float,
     bracket_fill_gross: float,
@@ -331,8 +349,8 @@ def _state_tax_by_source(
     components: list[tuple[str, IncomeSource, float]] = [
         ("earned_income", "earned_income", earned),
         ("social_security", "social_security", ss_gross),
-        ("pension", "pension", pension_gross),
-        ("annuity", "annuity", annuity_gross),
+        ("pension", "pension", pension_taxable),
+        ("annuity", "annuity", annuity_taxable),
         ("rmd", "traditional_distribution", forced_rmd),
         ("traditional_withdrawal", "traditional_distribution", discretionary_trad),
         ("bracket_fill", "traditional_distribution", bracket_fill_gross),
@@ -342,8 +360,8 @@ def _state_tax_by_source(
     total_income = (
         earned
         + ss_gross
-        + pension_gross
-        + annuity_gross
+        + pension_taxable
+        + annuity_taxable
         + forced_rmd
         + discretionary_trad
         + bracket_fill_gross
@@ -417,15 +435,15 @@ def _combined_tax_picture(
     *,
     ss_gross: float,
     earned: float,
-    pension_gross: float,
-    annuity_gross: float,
+    pension_taxable: float,
+    annuity_taxable: float,
     withdrawals: Mapping[str, float],
     filing_status: FilingStatus,
     tax_year: int,
     age: int,
     state_rule: StateTaxRule | None,
 ) -> _CombinedTaxPicture:
-    non_ss_ordinary = earned + pension_gross + annuity_gross
+    non_ss_ordinary = earned + pension_taxable + annuity_taxable
     federal = _year_tax_picture(
         ss_gross=ss_gross,
         non_ss_ordinary=non_ss_ordinary,
@@ -439,8 +457,8 @@ def _combined_tax_picture(
         filing_status=filing_status,
         earned=earned,
         ss_gross=ss_gross,
-        pension_gross=pension_gross,
-        annuity_gross=annuity_gross,
+        pension_taxable=pension_taxable,
+        annuity_taxable=annuity_taxable,
         forced_rmd=0.0,
         discretionary_trad=withdrawals.get("traditional", 0.0),
         bracket_fill_gross=0.0,
@@ -460,8 +478,8 @@ def _gross_up_withdrawal_need(
     spending_target: float,
     base_gross: float,
     earned: float,
-    pension_gross: float,
-    annuity_gross: float,
+    pension_taxable: float,
+    annuity_taxable: float,
     ss_gross: float,
     age: int,
     filing_status: FilingStatus,
@@ -471,7 +489,7 @@ def _gross_up_withdrawal_need(
     residency_change: StateResidencyChange | None,
     projection_year: int,
 ) -> dict[str, Any]:
-    non_ss_ordinary = earned + pension_gross + annuity_gross
+    non_ss_ordinary = earned + pension_taxable + annuity_taxable
     _, state_rule = _state_rule_for_year(
         state=state,
         residency_change=residency_change,
@@ -481,8 +499,8 @@ def _gross_up_withdrawal_need(
     base_picture = _combined_tax_picture(
         ss_gross=ss_gross,
         earned=earned,
-        pension_gross=pension_gross,
-        annuity_gross=annuity_gross,
+        pension_taxable=pension_taxable,
+        annuity_taxable=annuity_taxable,
         withdrawals={"taxable": 0.0, "traditional": 0.0, "roth": 0.0},
         filing_status=filing_status,
         tax_year=tax_year,
@@ -510,8 +528,8 @@ def _gross_up_withdrawal_need(
         picture = _combined_tax_picture(
             ss_gross=ss_gross,
             earned=earned,
-            pension_gross=pension_gross,
-            annuity_gross=annuity_gross,
+            pension_taxable=pension_taxable,
+            annuity_taxable=annuity_taxable,
             withdrawals=withdrawals,
             filing_status=filing_status,
             tax_year=tax_year,
@@ -710,16 +728,7 @@ def income_layering(
         _check_int("survivor_year", survivor_year)
         if spouse_social_security is None:
             raise ValueError("survivor_year requires spouse_social_security")
-    for index, stream in enumerate(income_streams):
-        if stream.kind not in ("pension", "annuity"):
-            raise ValueError(f"income_streams[{index}].kind must be pension or annuity")
-        _check_non_negative(f"income_streams[{index}].annual_amount", stream.annual_amount)
-        _check_int(f"income_streams[{index}].start_age", stream.start_age)
-        if stream.end_age is not None:
-            _check_int(f"income_streams[{index}].end_age", stream.end_age)
-            if stream.end_age < stream.start_age:
-                raise ValueError(f"income_streams[{index}].end_age must be >= start_age")
-        _check_rate(f"income_streams[{index}].cola_rate", stream.cola_rate)
+    validate_income_streams(income_streams)
 
     tax_table = reference_bracket_table(tax_year)
     balances, returns = _validate_accounts(
@@ -756,21 +765,24 @@ def income_layering(
             survivor_active=survivor_active,
         )
         stream_by_kind = {"pension": 0.0, "annuity": 0.0}
+        taxable_by_kind = {"pension": 0.0, "annuity": 0.0}
         for stream in income_streams:
-            stream_by_kind[stream.kind] += _stream_amount(stream, age)
+            amount = income_stream_amount(stream, age)
+            stream_by_kind[stream.kind] += amount
+            taxable_by_kind[stream.kind] += amount * (stream.taxable_portion_pct / 100)
 
         pension_gross = stream_by_kind["pension"]
         annuity_gross = stream_by_kind["annuity"]
-        non_ss_ordinary = earned + pension_gross + annuity_gross
-        base_gross = non_ss_ordinary + ss_gross
+        non_ss_ordinary = earned + taxable_by_kind["pension"] + taxable_by_kind["annuity"]
+        base_gross = earned + pension_gross + annuity_gross + ss_gross
 
         plan = _gross_up_withdrawal_need(
             balances=balances,
             spending_target=spending,
             base_gross=base_gross,
             earned=earned,
-            pension_gross=pension_gross,
-            annuity_gross=annuity_gross,
+            pension_taxable=taxable_by_kind["pension"],
+            annuity_taxable=taxable_by_kind["annuity"],
             ss_gross=ss_gross,
             age=age,
             filing_status=year_filing_status,
@@ -833,8 +845,8 @@ def income_layering(
             filing_status=year_filing_status,
             earned=earned,
             ss_gross=ss_gross,
-            pension_gross=pension_gross,
-            annuity_gross=annuity_gross,
+            pension_taxable=taxable_by_kind["pension"],
+            annuity_taxable=taxable_by_kind["annuity"],
             forced_rmd=forced_rmd,
             discretionary_trad=discretionary_trad,
             bracket_fill_gross=bracket_fill_gross,
@@ -844,8 +856,8 @@ def income_layering(
         ordinary_components = [
             ("earned_income", earned, earned),
             ("social_security", ss_gross, tax_picture.taxable_ss),
-            ("pension", pension_gross, pension_gross),
-            ("annuity", annuity_gross, annuity_gross),
+            ("pension", pension_gross, taxable_by_kind["pension"]),
+            ("annuity", annuity_gross, taxable_by_kind["annuity"]),
             ("rmd", forced_rmd, forced_rmd),
             ("traditional_withdrawal", discretionary_trad, discretionary_trad),
             ("bracket_fill", bracket_fill_gross, bracket_fill_gross),
