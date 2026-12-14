@@ -192,7 +192,7 @@ nexus-core mcp        # MCP server over stdio</code></pre>
     <tr><td>Options</td><td>Black-Scholes price + Greeks; covered-call / cash-secured-put / collar overlays</td></tr>
     <tr><td>Crypto options</td><td>Deribit instruments + IV/Greeks (BTC, ETH, SOL, XRP, TRX, AVAX)</td></tr>
     <tr><td>DeFi</td><td>DefiLlama TVL by protocol and chain</td></tr>
-    <tr><td>Planning</td><td>35 PII-free tools: Monte Carlo, goal funding, deterministic cash flow, healthcare/LTC stress, education, income layering, inherited IRA analysis, risk profile scoring, allocation optimization, performance math, Roth/IRMAA, report assembly</td></tr>
+    <tr><td>Planning</td><td>36 PII-free tools: Monte Carlo, goal funding, deterministic cash flow, healthcare/LTC stress, education, income layering, inherited IRA analysis, risk profile scoring, allocation optimization, performance math, Roth/IRMAA, report assembly</td></tr>
     <tr><td>Accounting</td><td>four de-identified tools: historical pricing, public-chain event decoding, account-scoped FIFO cost basis, and realized-PnL reporting</td></tr>
   </table>
   <p>
@@ -284,6 +284,7 @@ npx @modelcontextprotocol/inspector nexus-core mcp</code></pre>
     <li><code>tax_bracket_headroom</code> — marginal bracket + room before the next rate (Roth-fill)</li>
     <li><code>inherited_ira_analysis</code> — inherited IRA 10-year strategy comparison and EDB carve-out notes; not a separate annual RMD compliance calculator</li>
     <li><code>social_security_claiming</code> — benefit by claim age 62–70 + breakeven ages</li>
+    <li><code>household_social_security_benefits</code> — monthly benefits for two workers and each survivor</li>
     <li><code>regime_conditioned_swr</code> — base safe withdrawal rate adjusted for the live regime</li>
     <li><code>portfolio_xray</code> — regime-aware structural diagnostics (concentration, tax-location, regime sensitivity)</li>
     <li><code>optimize_allocation</code> — optimizer-driven target asset-class weights</li>

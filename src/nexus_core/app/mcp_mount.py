@@ -214,6 +214,11 @@ _PLANNING_TOOL_DESCRIPTIONS = {
         "notes. Strategy comparison only; not a separate annual RMD compliance "
         "calculator. De-identified numeric inputs only. JSON request object in `body`."
     ),
+    "household_social_security_benefits": (
+        "Two-worker Social Security illustration with both survivor cases. In body, send "
+        "primaryPiaMonthly, spousePiaMonthly, primaryClaimAge, spouseClaimAge, "
+        "primaryFraAge and spouseFraAge as numbers only."
+    ),
     "social_security_claiming": (
         "Social Security claiming-age: benefit at each claim age 62-70 from the "
         "PIA + breakeven ages between strategies. JSON request object in `body`."
@@ -422,7 +427,7 @@ def build_configured_server(
     the EMF ``score_asset`` (sharing the REST ``/api/score`` context builder +
     framework, so MCP and REST return identical scores), market quotes/history,
     FRED economic series, DefiLlama TVL, the options pricing/overlay + Deribit
-    crypto-option tools, and the 35 planning tools (monte_carlo_decumulation,
+    crypto-option tools, and the 36 planning tools (monte_carlo_decumulation,
     solve_goal, risk_based_guardrails, analyze_goals, project_cash_flow, cashflow_planning_bridge,
     cash_reserve_analysis, budget_pacing_projection, education_funding,
     education_vehicle_rules, income_layering, glide_path, tax_aware_withdrawal,
@@ -430,7 +435,7 @@ def build_configured_server(
     historical_blend,
     regime_return_generator,
     capital_market_assumptions, roth_conversion, sequence_of_returns_stress, rmd,
-    tax_bracket_headroom, inherited_ira_analysis, social_security_claiming, regime_conditioned_swr,
+    tax_bracket_headroom, inherited_ira_analysis, social_security_claiming, household_social_security_benefits, regime_conditioned_swr,
     portfolio_xray, optimize_allocation, risk_profile_score, fire, risk_metrics,
     performance_analysis, rebalance, the
     composite Roth/IRMAA trio analyze_roth_conversion, sequence_conversions,

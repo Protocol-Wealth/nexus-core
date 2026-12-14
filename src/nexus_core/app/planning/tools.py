@@ -52,6 +52,7 @@ from ...engine.planning import (
     education_result_to_wire,
     fire,
     historical_blend,
+    household_social_security_benefits,
     income_layering,
     inherited_ira_analysis,
     irmaa_headroom,
@@ -588,6 +589,39 @@ def inherited_ira_analysis_tool(body: dict[str, Any]) -> dict[str, Any]:
         )
     except ValueError as exc:
         raise PlanningInputError(str(exc)) from exc
+
+
+def household_social_security_benefits_tool(body: dict[str, Any]) -> dict[str, Any]:
+    """Compare a two-worker illustration with either survivor case."""
+    allowed = {
+        "contractVersion",
+        "primaryPiaMonthly",
+        "spousePiaMonthly",
+        "primaryClaimAge",
+        "spouseClaimAge",
+        "primaryFraAge",
+        "spouseFraAge",
+    }
+    if body.keys() - allowed:
+        raise PlanningInputError("Unexpected field in benefit illustration")
+
+    def pia(key: str) -> float:
+        amount = _finite_number(_require(body, key), key)
+        if not 0 < amount <= 100_000:
+            raise PlanningInputError(f"{key} must be positive and at most 100000")
+        return amount
+
+    try:
+        return household_social_security_benefits(
+            primary_pia_monthly=pia("primaryPiaMonthly"),
+            spouse_pia_monthly=pia("spousePiaMonthly"),
+            primary_claim_age=_as_int(body, "primaryClaimAge"),
+            spouse_claim_age=_as_int(body, "spouseClaimAge"),
+            primary_fra_age=_as_int(body, "primaryFraAge"),
+            spouse_fra_age=_as_int(body, "spouseFraAge"),
+        )
+    except (ValueError, OverflowError) as exc:
+        raise PlanningInputError("Invalid benefit amount or age") from exc
 
 
 def social_security_claiming_tool(body: dict[str, Any]) -> dict[str, Any]:
@@ -3349,6 +3383,7 @@ def build_tool_handlers(
         "rmd": rmd_tool,
         "tax_bracket_headroom": tax_bracket_headroom_tool,
         "inherited_ira_analysis": inherited_ira_analysis_tool,
+        "household_social_security_benefits": household_social_security_benefits_tool,
         "social_security_claiming": social_security_claiming_tool,
         "regime_conditioned_swr": regime_conditioned_swr_tool,
         "portfolio_xray": portfolio_xray_tool,
@@ -3389,6 +3424,7 @@ __all__ = [
     "rmd_tool",
     "roth_conversion_tool",
     "sequence_of_returns_stress_tool",
+    "household_social_security_benefits_tool",
     "social_security_claiming_tool",
     "tax_aware_withdrawal_tool",
     "tax_bracket_headroom_tool",

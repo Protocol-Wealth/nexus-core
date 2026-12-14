@@ -218,7 +218,7 @@ def test_planning_response_carries_disclaimer() -> None:
 def test_list_tools_version_handshake() -> None:
     body = _list_gateway_tools()
     assert body["contractVersion"] == CONTRACT_VERSION
-    assert len(body["tools"]) == 35
+    assert len(body["tools"]) == 36
     assert "glide_path" in body["tools"]
     assert "correlation_matrix" in body["tools"]
     assert "capital_market_assumptions" in body["tools"]
@@ -234,6 +234,7 @@ def test_list_tools_version_handshake() -> None:
     assert "rmd" in body["tools"]
     assert "tax_bracket_headroom" in body["tools"]
     assert "social_security_claiming" in body["tools"]
+    assert "household_social_security_benefits" in body["tools"]
     assert "regime_conditioned_swr" in body["tools"]
     assert "portfolio_xray" in body["tools"]
     assert "optimize_allocation" in body["tools"]
@@ -2260,3 +2261,33 @@ def test_roth_analysis_on_registered_years_has_no_table_year_line(
         for line in body["assumptions"]
         if line.startswith(("Tax year ", "IRMAA premium year "))
     ]
+
+
+def test_two_worker_snapshot_and_survivors() -> None:
+    path = "/api/planning/tools/household_social_security_benefits"
+    request = {
+        "contractVersion": "0.1.0",
+        "primaryPiaMonthly": 3000,
+        "spousePiaMonthly": 800,
+        "primaryClaimAge": 67,
+        "spouseClaimAge": 67,
+        "primaryFraAge": 67,
+        "spouseFraAge": 67,
+    }
+    client = _client()
+    response = client.post(path, json=request)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["contractVersion"] == CONTRACT_VERSION
+    assert body["spouse"]["payableMonthlyBenefit"] == 1500
+    assert body["householdMonthlyBenefit"] == 4500
+    assert body["survivorIfPrimaryDiesMonthlyBenefit"] == 3000
+    assert body["survivorIfSpouseDiesMonthlyBenefit"] == 3000
+    for invalid in (
+        {"primaryClaimAge": 61},
+        {"spouseFraAge": 66.5},
+        {"spousePiaMonthly": False},
+        {"spousalRate": 1},
+        {"name": "Example"},
+    ):
+        assert client.post(path, json={**request, **invalid}).status_code == 400
