@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Expose the existing two-worker Social Security illustration and both survivor
+  cases through the planning calculation gateway.
+
 - **2026-11-12:** `NEXUS_ACCESS_MODE=iam` for a private deployment behind
   Cloud Run IAM. Callers present a Google-signed ID token from their own service
   account instead of a shared key. The gate checks signature, issuer, audience
