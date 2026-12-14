@@ -346,6 +346,7 @@ def income_layering_result_schema() -> dict[str, Any]:
             "effectiveTaxRate": _MONEY,
             "endingAccountBalances": account_balances,
             "bracketHeadroom": {"type": "object"},
+            "taxableWithdrawalGain": _MONEY,
             "stateCode": {"type": ["string", "null"]},
             "stateTaxModeled": {"type": "boolean"},
             "federalTax": _MONEY,

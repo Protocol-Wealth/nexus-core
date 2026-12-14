@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- Income layering now reports the assumed long-term capital gain in each year’s taxable withdrawals as `taxableWithdrawalGain`. This exposes the existing half-of-gross assumption without changing tax or withdrawal amounts.
+
 
 - **`rmd()` refuses an age above 120.** The Uniform Lifetime Table's last row is
   "120 and older"; an age above it used to clamp to that row (divisor 2.0), so a
