@@ -217,7 +217,9 @@ _PLANNING_TOOL_DESCRIPTIONS = {
     "household_social_security_benefits": (
         "Two-worker Social Security illustration with both survivor cases. In body, send "
         "primaryPiaMonthly, spousePiaMonthly, primaryClaimAge, spouseClaimAge, "
-        "primaryFraAge and spouseFraAge as numbers only."
+        "primaryFraAge and spouseFraAge as numbers only. Whole claim ages 62-70 and FRA ages "
+        "63-70. Assumes same-age workers, both filed, survivor at full retirement age. "
+        "Omits earnings test, deemed filing and GPO/WEP."
     ),
     "social_security_claiming": (
         "Social Security claiming-age: benefit at each claim age 62-70 from the "

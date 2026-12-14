@@ -611,17 +611,20 @@ def household_social_security_benefits_tool(body: dict[str, Any]) -> dict[str, A
             raise PlanningInputError(f"{key} must be positive and at most 100000")
         return amount
 
-    try:
-        return household_social_security_benefits(
-            primary_pia_monthly=pia("primaryPiaMonthly"),
-            spouse_pia_monthly=pia("spousePiaMonthly"),
-            primary_claim_age=_as_int(body, "primaryClaimAge"),
-            spouse_claim_age=_as_int(body, "spouseClaimAge"),
-            primary_fra_age=_as_int(body, "primaryFraAge"),
-            spouse_fra_age=_as_int(body, "spouseFraAge"),
-        )
-    except (ValueError, OverflowError) as exc:
-        raise PlanningInputError("Invalid benefit amount or age") from exc
+    def age(key: str, minimum: int) -> int:
+        value = _as_int(body, key)
+        if not minimum <= value <= 70:
+            raise PlanningInputError(f"{key} must be between {minimum} and 70")
+        return value
+
+    return household_social_security_benefits(
+        primary_pia_monthly=pia("primaryPiaMonthly"),
+        spouse_pia_monthly=pia("spousePiaMonthly"),
+        primary_claim_age=age("primaryClaimAge", 62),
+        spouse_claim_age=age("spouseClaimAge", 62),
+        primary_fra_age=age("primaryFraAge", 63),
+        spouse_fra_age=age("spouseFraAge", 63),
+    )
 
 
 def social_security_claiming_tool(body: dict[str, Any]) -> dict[str, Any]:

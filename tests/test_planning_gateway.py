@@ -2288,6 +2288,9 @@ def test_two_worker_snapshot_and_survivors() -> None:
         {"spouseFraAge": 66.5},
         {"spousePiaMonthly": False},
         {"spousalRate": 1},
-        {"name": "Example"},
+        {"claimOffset": 2},
     ):
-        assert client.post(path, json={**request, **invalid}).status_code == 400
+        error = client.post(path, json={**request, **invalid})
+        assert error.status_code == 400
+        field = next(iter(invalid))
+        assert (field if field in request else "Unexpected field") in error.text

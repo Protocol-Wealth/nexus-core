@@ -52,7 +52,7 @@ def test_household_social_security_reduces_early_spousal_benefit() -> None:
     out = household_social_security_benefits(
         primary_pia_monthly=3_000.0,
         spouse_pia_monthly=800.0,
-        primary_claim_age=67,
+        primary_claim_age=62,
         spouse_claim_age=62,
         spouse_fra_age=67,
     )
@@ -73,3 +73,32 @@ def test_household_social_security_reduces_early_spousal_benefit() -> None:
 def test_validation(kwargs: dict[str, object], match: str) -> None:
     with pytest.raises(ValueError, match=match):
         social_security_claiming(**kwargs)  # type: ignore[arg-type]
+
+
+def test_worker_order_does_not_change_household() -> None:
+    def snapshot(a: int, b: int) -> dict:
+        return household_social_security_benefits(
+            primary_pia_monthly=a, spouse_pia_monthly=b, primary_claim_age=67, spouse_claim_age=67
+        )
+
+    assert (
+        snapshot(800, 3000)["householdMonthlyBenefit"]
+        == snapshot(3000, 800)["householdMonthlyBenefit"]
+        == 4500
+    )
+    assert snapshot(800, 3000)["primary"]["payableMonthlyBenefit"] == 1500
+
+
+def test_survivor_floor_only_on_deceased_record() -> None:
+    out = household_social_security_benefits(
+        primary_pia_monthly=3000, spouse_pia_monthly=800, primary_claim_age=62, spouse_claim_age=70
+    )
+    assert out["survivorIfPrimaryDiesMonthlyBenefit"] == 2475
+    assert out["survivorIfSpouseDiesMonthlyBenefit"] == 2100
+
+
+def test_spousal_payment_waits_for_worker() -> None:
+    out = household_social_security_benefits(
+        primary_pia_monthly=3000, spouse_pia_monthly=800, primary_claim_age=67, spouse_claim_age=62
+    )
+    assert out["spouse"]["payableMonthlyBenefit"] == 1500
