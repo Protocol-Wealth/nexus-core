@@ -9,6 +9,10 @@ min-volatility / Black-Litterman / discrete allocation. Riskfolio-Lib
 handles the long tail (24 risk measures, factor-RC constraints,
 worst-case MV, EVaR / RLVaR / CDaR / EDaR).
 
+Drawdown risk measures inherit Riskfolio-Lib #288 until fixed upstream:
+the running peak omits the starting value, which can understate drawdown
+when the series begins with a loss.
+
 Lazy import — calling these functions requires the optional
 ``[optimization]`` extra to be installed.
 
