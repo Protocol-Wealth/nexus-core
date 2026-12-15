@@ -20,7 +20,7 @@ Attribution:
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -62,6 +62,13 @@ REGIME_OPTIMIZER_MAP = {
 }
 
 
+def _check_risk_variances(variances: Iterable[tuple[object, float]]) -> None:
+    # PyPortfolioOpt #790 can report a false minimum volatility for a singular input.
+    for asset, variance in variances:
+        if variance == 0:
+            raise ValueError(f"efficient_risk cannot use an asset with zero variance: {asset}")
+
+
 def optimize(
     prices: Any,  # pd.DataFrame[date, ticker] -> price
     *,
@@ -87,6 +94,9 @@ def optimize(
             "PyPortfolioOpt not installed. Install with: pip install pw-nexus-core[optimization]"
         )
 
+    if method == "efficient_risk":
+        # Shrinkage can give a constant return series a positive variance.
+        _check_risk_variances(expected_returns.returns_from_prices(prices).var().items())
     mu = expected_returns.mean_historical_return(prices)
     sigma = risk_models.CovarianceShrinkage(prices).ledoit_wolf()
 
@@ -220,6 +230,9 @@ def optimize_from_moments(
     missing = [a for a in ids if a not in expected_returns_by_asset]
     if missing:
         raise ValueError(f"expected returns missing for: {', '.join(missing)}")
+
+    if objective == "efficient_risk":
+        _check_risk_variances((asset, float(cov_matrix[i][i])) for i, asset in enumerate(ids))
 
     # Past the pd guard PyPortfolioOpt is installed, so this import is safe.
     from pypfopt.exceptions import OptimizationError

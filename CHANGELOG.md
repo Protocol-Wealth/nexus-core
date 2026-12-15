@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- `optimize` and `optimize_from_moments` now raise `ValueError` naming a zero-variance asset for `efficient_risk`, even at targets that previously solved.
+
 - **`rmd()` refuses an age above 120.** The Uniform Lifetime Table's last row is
   "120 and older"; an age above it used to clamp to that row (divisor 2.0), so a
   birth year passed as the age (e.g. `1950`) returned half the balance. It now

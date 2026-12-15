@@ -15,6 +15,7 @@ pytest.importorskip("pypfopt")
 
 from nexus_core.engine.optimization import (  # noqa: E402  (after importorskip)
     MOMENT_OBJECTIVES,
+    optimize,
     optimize_from_moments,
 )
 
@@ -139,3 +140,23 @@ def test_solver_failure_surfaces_as_valueerror() -> None:
             objective="efficient_risk",
             target_volatility=0.001,
         )
+
+
+def test_efficient_risk_names_zero_variance_asset() -> None:
+    ids = ["stock", "bond", "cash"]
+    mu = dict(zip(ids, [0.08, 0.04, 0.02], strict=True))
+    cov = [[0.04, 0.0, 0.0], [0.0, 0.007, 0.0], [0.0, 0.0, 0.0]]
+    with pytest.raises(ValueError, match="efficient_risk.*zero variance.*cash"):
+        optimize_from_moments(mu, cov, ids, objective="efficient_risk", target_volatility=0.06)
+
+    cov[2][2] = 1e-8
+    result = optimize_from_moments(mu, cov, ids, objective="efficient_risk", target_volatility=0.06)
+    assert result.expected_volatility == pytest.approx(0.06, abs=1e-4)
+
+
+def test_efficient_risk_checks_price_returns_before_shrinkage() -> None:
+    import pandas as pd
+
+    prices = pd.DataFrame({"cash": [1.0] * 5, "stock": [100, 101, 99, 102, 100]})
+    with pytest.raises(ValueError, match="efficient_risk.*zero variance.*cash"):
+        optimize(prices, method="efficient_risk", target_volatility=0.06)
