@@ -6,6 +6,8 @@ No input files or network. The oracle is project_cash_flow, including the tax
 recalculation on depletion. The trace deliberately excludes balances and actual
 draws. Consumers must compute those independently. Money is USD, rates are
 fractions and all year labels denote the start of the projection year.
+Trace amounts use Python's shortest round-trip text for binary64 values,
+including exponent form. Consumers parse them as binary64.
 """
 
 from __future__ import annotations
