@@ -942,6 +942,7 @@ def income_layering(
             "layers": layers,
             "totalGross": round(year_gross, 2),
             "totalTax": round(year_tax, 2),
+            "taxableWithdrawalGain": round(taxable_gross * TAXABLE_WITHDRAWAL_GAIN_FRACTION, 2),
             "netIncome": round(net_income, 2),
             "gap": round(gap, 2),
             "surplusAfterTax": round(surplus, 2),
@@ -1027,6 +1028,7 @@ def income_layering(
                 account_type: round(returns[account_type], 6) for account_type in _ACCOUNT_TYPES
             },
             "withdrawalOrder": ["rmd", "taxable", "traditional", "roth"],
+            "taxableWithdrawalGainFraction": TAXABLE_WITHDRAWAL_GAIN_FRACTION,
             "socialSecurityClaimAge": None
             if social_security is None
             else social_security.claim_age,

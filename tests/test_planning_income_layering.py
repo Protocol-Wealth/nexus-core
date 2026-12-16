@@ -525,6 +525,7 @@ def test_income_layering_schema_exposes_wire_shape() -> None:
     assert "source" in layer_props
     assert "stateTax" in schema["properties"]["years"]["items"]["properties"]
     assert "stateTaxTableSource" in schema["properties"]["years"]["items"]["properties"]
+    assert "taxableWithdrawalGainFraction" in schema["properties"]["assumptions"]["properties"]
     assert "taxTableSource" in schema["properties"]["assumptions"]["properties"]
     assert "residencyChange" in schema["properties"]["assumptions"]["properties"]
     assert "survivorActive" in schema["properties"]["years"]["items"]["properties"]
@@ -545,3 +546,26 @@ def test_taxable_portion_controls_pension_tax_while_full_receipts_fund_target() 
         taxes.append(next(layer["tax"] for layer in row["layers"] if layer["source"] == "pension"))
         assert row["netIncome"] == pytest.approx(120_000, abs=0.02)
     assert taxes[0] == 0 < taxes[1] < taxes[2]
+
+
+def test_yearly_tax_view_separates_modelled_gain_from_withdrawal_and_fill() -> None:
+    status, result = _call_gateway_tool(
+        "income_layering",
+        {
+            "contractVersion": "0.1.0",
+            "currentAge": 65,
+            "terminalAge": 66,
+            "baseYear": 2026,
+            "spendingTarget": 40000,
+            "filingStatus": "single",
+            "accountBalances": {"taxable": 20000, "traditional": 400000, "roth": 0},
+            "bracketFillTargetRate": 0.12,
+        },
+    )
+    assert status == 200
+    first, second = result["years"]
+    assert result["assumptions"]["taxableWithdrawalGainFraction"] == 0.5
+    assert first["taxableWithdrawalGain"] == 10000
+    assert second["taxableWithdrawalGain"] == 0
+    assert "bracket_fill" in _sources(first)
+    assert first["totalTax"] > 0

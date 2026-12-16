@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   published-table test cases are unchanged. This is a first slice of hardening
   planning money math; tax brackets, withdrawal sequencing, and cash-flow still
   use floats.
+- Income layering now reports the assumed long-term capital gain in each year’s taxable withdrawals as `taxableWithdrawalGain`. The result includes the existing 50% assumption as `assumptions.taxableWithdrawalGainFraction`. Tax and withdrawal amounts are unchanged.
 
 ### Added
 
