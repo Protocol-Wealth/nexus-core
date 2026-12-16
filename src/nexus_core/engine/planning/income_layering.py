@@ -1028,6 +1028,7 @@ def income_layering(
                 account_type: round(returns[account_type], 6) for account_type in _ACCOUNT_TYPES
             },
             "withdrawalOrder": ["rmd", "taxable", "traditional", "roth"],
+            "taxableWithdrawalGainFraction": TAXABLE_WITHDRAWAL_GAIN_FRACTION,
             "socialSecurityClaimAge": None
             if social_security is None
             else social_security.claim_age,

@@ -525,6 +525,7 @@ def test_income_layering_schema_exposes_wire_shape() -> None:
     assert "source" in layer_props
     assert "stateTax" in schema["properties"]["years"]["items"]["properties"]
     assert "stateTaxTableSource" in schema["properties"]["years"]["items"]["properties"]
+    assert "taxableWithdrawalGainFraction" in schema["properties"]["assumptions"]["properties"]
     assert "taxTableSource" in schema["properties"]["assumptions"]["properties"]
     assert "residencyChange" in schema["properties"]["assumptions"]["properties"]
     assert "survivorActive" in schema["properties"]["years"]["items"]["properties"]
@@ -563,6 +564,7 @@ def test_yearly_tax_view_separates_modelled_gain_from_withdrawal_and_fill() -> N
     )
     assert status == 200
     first, second = result["years"]
+    assert result["assumptions"]["taxableWithdrawalGainFraction"] == 0.5
     assert first["taxableWithdrawalGain"] == 10000
     assert second["taxableWithdrawalGain"] == 0
     assert "bracket_fill" in _sources(first)

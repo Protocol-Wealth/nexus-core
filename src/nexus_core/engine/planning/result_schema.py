@@ -436,6 +436,7 @@ def income_layering_result_schema() -> dict[str, Any]:
             "expectedReturn": _MONEY,
             "accountReturns": account_balances,
             "withdrawalOrder": _STRING_ARRAY,
+            "taxableWithdrawalGainFraction": _RATE,
             "socialSecurityClaimAge": {"type": ["integer", "null"]},
             "socialSecurityFraAge": {"type": ["integer", "null"]},
             "spouseSocialSecurityClaimAge": {"type": ["integer", "null"]},
