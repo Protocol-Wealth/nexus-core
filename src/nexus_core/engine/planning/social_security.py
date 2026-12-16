@@ -155,7 +155,7 @@ def household_social_security_benefits(
 
     The helper is intentionally deterministic and PII-free. It computes each
     worker's own claimed benefit, a spouse benefit of up to ``spousal_rate`` of
-    the primary worker's PIA reduced when the spouse claims before FRA, the
+    the other worker's PIA reduced when both file before the recipient's FRA, the
     household benefit while both are receiving benefits, and survivor monthly
     amounts if either worker dies. It does not model earnings tests, deemed
     filing, GPO/WEP, divorced spouse rules, or child-in-care rules.
@@ -169,35 +169,37 @@ def household_social_security_benefits(
     spouse_row = _claim_row(spouse, spouse_claim_age, "spouse_claim_age")
     primary_own = float(primary_row["monthlyBenefit"])
     spouse_own = float(spouse_row["monthlyBenefit"])
-    spouse_factor = spouse_benefit_reduction_factor(
-        claim_age=spouse_claim_age,
-        fra_age=spouse_fra_age,
-    )
-    spouse_spousal = primary_pia_monthly * spousal_rate * spouse_factor
-    spouse_payable = max(spouse_own, spouse_spousal)
-    survivor_if_primary_dies = max(spouse_own, primary_own)
-    survivor_if_spouse_dies = max(primary_own, spouse_own)
+    # This snapshot uses whole claim ages on a common timeline.
+    both_filed = max(primary_claim_age, spouse_claim_age)
+
+    def worker(age: int, fra: int, own: float, other_pia: float) -> dict[str, float]:
+        factor = spouse_benefit_reduction_factor(claim_age=both_filed, fra_age=fra)
+        spousal = other_pia * spousal_rate * factor
+        return {
+            "claimAge": age,
+            "fraAge": fra,
+            "ownMonthlyBenefit": own,
+            "spousalReductionFactor": round(factor, 6),
+            "spousalMonthlyBenefit": round(spousal, 2),
+            "payableMonthlyBenefit": round(max(own, spousal), 2),
+        }
+
+    first = worker(primary_claim_age, primary_fra_age, primary_own, spouse_pia_monthly)
+    second = worker(spouse_claim_age, spouse_fra_age, spouse_own, primary_pia_monthly)
+    survivor_if_primary_dies = max(spouse_own, primary_own, 0.825 * primary_pia_monthly)
+    survivor_if_spouse_dies = max(primary_own, spouse_own, 0.825 * spouse_pia_monthly)
     return {
-        "primary": {
-            "claimAge": primary_claim_age,
-            "fraAge": primary_fra_age,
-            "ownMonthlyBenefit": round(primary_own, 2),
-        },
-        "spouse": {
-            "claimAge": spouse_claim_age,
-            "fraAge": spouse_fra_age,
-            "ownMonthlyBenefit": round(spouse_own, 2),
-            "spousalReductionFactor": round(spouse_factor, 6),
-            "spousalMonthlyBenefit": round(spouse_spousal, 2),
-            "payableMonthlyBenefit": round(spouse_payable, 2),
-        },
-        "householdMonthlyBenefit": round(primary_own + spouse_payable, 2),
+        "primary": first,
+        "spouse": second,
+        "householdMonthlyBenefit": round(
+            first["payableMonthlyBenefit"] + second["payableMonthlyBenefit"], 2
+        ),
         "survivorIfPrimaryDiesMonthlyBenefit": round(survivor_if_primary_dies, 2),
         "survivorIfSpouseDiesMonthlyBenefit": round(survivor_if_spouse_dies, 2),
         "notes": [
             "Simplified household Social Security illustration; not an SSA benefit determination.",
-            "Spousal benefit is modeled as the larger of spouse own benefit or age-reduced 50% of primary PIA.",
-            "Survivor benefit is modeled as the larger of the survivor's own benefit or the deceased worker's own claimed benefit.",
+            "Each worker receives the larger of own or spousal benefits after both file, assuming equal ages.",
+            "Survivor benefit is modeled as the larger of the survivor's own benefit or the deceased worker's claimed benefit with an 82.5% PIA floor.",
         ],
     }
 

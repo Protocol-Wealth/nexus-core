@@ -118,6 +118,7 @@ def test_mcp_guide_documents_planning_rest_integration() -> None:
         "tax_bracket_headroom",
         "inherited_ira_analysis",
         "social_security_claiming",
+        "household_social_security_benefits",
         "regime_conditioned_swr",
         "portfolio_xray",
         "optimize_allocation",

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- `optimize` and `optimize_from_moments` now raise `ValueError` naming a zero-variance asset for `efficient_risk`, even at targets that previously solved.
+
 - **`rmd()` refuses an age above 120.** The Uniform Lifetime Table's last row is
   "120 and older"; an age above it used to clamp to that row (divisor 2.0), so a
   birth year passed as the age (e.g. `1950`) returned half the balance. It now
@@ -25,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Income layering now reports the assumed long-term capital gain in each year’s taxable withdrawals as `taxableWithdrawalGain`. The result includes the existing 50% assumption as `assumptions.taxableWithdrawalGainFraction`. Tax and withdrawal amounts are unchanged.
 
 ### Added
+
+- Expose the existing two-worker Social Security illustration and both survivor
+  cases through the planning calculation gateway.
 
 - **2026-11-12:** `NEXUS_ACCESS_MODE=iam` for a private deployment behind
   Cloud Run IAM. Callers present a Google-signed ID token from their own service
