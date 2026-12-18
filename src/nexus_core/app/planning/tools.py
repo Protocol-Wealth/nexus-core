@@ -21,7 +21,7 @@ import math
 import secrets
 import statistics
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Any, cast
 
 from ... import __version__
@@ -2472,7 +2472,8 @@ def _prepare_monte_carlo(
         for a in asset_classes
     ]
 
-    # Optional retirementAge: the portfolio accumulates untouched until then,
+    # Optional retirementAge: the portfolio accumulates until then, adding any
+    # optional annualContribution each year (applied by the tool, not here),
     # then decumulates. Omitted ⇒ currentAge (withdraw from the start).
     retirement_age = body.get("retirementAge")
     if retirement_age is None:
@@ -2617,18 +2618,55 @@ def _mc_success(
     return float(result["successProbability"])
 
 
+def _single_person_contribution(
+    body: dict[str, Any], ctx: _MonteCarloContext
+) -> dict[str, Any] | None:
+    """The optional flat nominal ``annualContribution`` saved each year before
+    ``retirementAge``, as the household scope models it. None when absent or 0."""
+    message = "annualContribution must be a finite number >= 0 or omitted"
+    value = body.get("annualContribution", 0)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise PlanningInputError(message)
+    try:
+        amount = float(value)
+    except OverflowError as exc:  # an integer too large for a float
+        raise PlanningInputError(message) from exc
+    if not math.isfinite(amount) or amount < 0:
+        raise PlanningInputError(message)
+    if not amount:
+        return None
+    if ctx.retirement_age <= ctx.current_age:
+        raise PlanningInputError("annualContribution needs retirementAge after currentAge")
+    return {
+        "annualAmount": amount,
+        "firstAge": ctx.current_age,
+        "lastAge": ctx.retirement_age - 1,
+    }
+
+
 def _monte_carlo_decumulation_tool(
     body: dict[str, Any], market: MarketDataProvider, regime_engine: RegimeEngine
 ) -> dict[str, Any]:
     """``monte_carlo_decumulation`` — the primary decumulation simulation."""
     report_age = True
     contribution = None
+    marker = "householdContribution"
     if "household" in body:
         body, report_age, contribution = household_request(body)
     ctx = _prepare_monte_carlo(body, market, regime_engine)
+    if contribution is None:
+        contribution = _single_person_contribution(body, ctx)
+        marker = "annualContribution"
     net_spend = ctx.net_spend
+    net_spend_without_ltc_shock = ctx.net_spend_without_ltc_shock
     if contribution is not None:
-        net_spend = _schedule_for(ctx, annual_contribution=contribution["annualAmount"])
+        # Every run of this call (guardrails, goals and the ltcShock baseline
+        # included) uses the schedule with the saving in it.
+        amount = contribution["annualAmount"]
+        net_spend = _schedule_for(ctx, annual_contribution=amount)
+        net_spend_without_ltc_shock = _schedule_for(
+            replace(ctx, ltc_shock=None), annual_contribution=amount
+        )
     result = _run_monte_carlo(
         ctx,
         initial_balance=ctx.initial_balance,
@@ -2637,7 +2675,7 @@ def _monte_carlo_decumulation_tool(
         report_age=report_age,
     )
     if contribution is not None:
-        result["householdContribution"] = contribution
+        result[marker] = contribution
     if ctx.goal_funding_schedule:
         result["goalFundingPolicy"] = {
             "mode": "priority_then_earlier_year_then_input_order",
@@ -2648,7 +2686,7 @@ def _monte_carlo_decumulation_tool(
         baseline = _run_monte_carlo(
             ctx,
             initial_balance=ctx.initial_balance,
-            net_spend_by_year=ctx.net_spend_without_ltc_shock,
+            net_spend_by_year=net_spend_without_ltc_shock,
             guardrails=ctx.guardrails,
         )
         baseline_probability = float(baseline["successProbability"])
