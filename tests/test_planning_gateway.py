@@ -296,6 +296,26 @@ _MC_PAYLOAD: dict[str, Any] = {
 }
 
 
+def test_monte_carlo_replays_returned_seed(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Control only the fresh draws so a chance collision cannot make this flaky.
+    draws = iter((41, 42))
+    monkeypatch.setattr(
+        "nexus_core.app.planning.tools.secrets", SimpleNamespace(randbelow=lambda _: next(draws))
+    )
+    client = _client()
+    payload = {k: v for k, v in _MC_PAYLOAD.items() if k != "seed"}
+
+    def run(**overrides: int) -> dict[str, Any]:
+        response = client.post("/mcp/tools/monte_carlo_decumulation", json=payload | overrides)
+        assert response.status_code == 200
+        return dict(response.json())
+
+    first, second = run(), run()
+    assert (first["seedUsed"], second["seedUsed"]) == (41, 42)
+    assert first["terminalValues"] != second["terminalValues"]
+    assert run(seed=first["seedUsed"]) == run(seed=41) == first
+
+
 def test_monte_carlo_default_scenario_non_degenerate() -> None:
     # §5.2 default with retirementAge 65 (accumulate 45→65, then decumulate):
     # a plausible, non-degenerate result.
