@@ -2622,20 +2622,22 @@ def _single_person_contribution(
 ) -> dict[str, Any] | None:
     """The optional flat nominal ``annualContribution`` saved each year before
     ``retirementAge``, as the household scope models it. None when absent or 0."""
+    message = "annualContribution must be a finite number >= 0 or omitted"
     value = body.get("annualContribution", 0)
-    if (
-        isinstance(value, bool)
-        or not isinstance(value, (int, float))
-        or not math.isfinite(value)
-        or value < 0
-    ):
-        raise PlanningInputError("annualContribution must be a finite number >= 0 or omitted")
-    if not value:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise PlanningInputError(message)
+    try:
+        amount = float(value)
+    except OverflowError as exc:  # an integer too large for a float
+        raise PlanningInputError(message) from exc
+    if not math.isfinite(amount) or amount < 0:
+        raise PlanningInputError(message)
+    if not amount:
         return None
     if ctx.retirement_age <= ctx.current_age:
         raise PlanningInputError("annualContribution needs retirementAge after currentAge")
     return {
-        "annualAmount": float(value),
+        "annualAmount": amount,
         "firstAge": ctx.current_age,
         "lastAge": ctx.retirement_age - 1,
     }
