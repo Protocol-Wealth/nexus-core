@@ -102,6 +102,7 @@ from ...engine.planning.tables import (
 from ...engine.planning.tax import FilingStatus
 from ...engine.regime import RegimeEngine
 from .contract import PlanningInfeasibleError, PlanningInputError
+from .household import household_request
 from .report import assemble_report, assemble_wealth_roadmap
 from .universe import ASSET_UNIVERSE, proxy_tickers, universe_ids
 
@@ -2446,6 +2447,8 @@ def _prepare_monte_carlo(
     dispatch. The returned context carries the base ``net_spend`` + ``guardrails``
     so the tool runs unchanged; the solver overrides the varied field per iteration.
     """
+    if "household" in body:
+        raise PlanningInputError("household scope requires monte_carlo_decumulation")
     current_age = _as_int(body, "currentAge")
     horizon_age = _as_int(body, "horizonAge")
     if not 0 < current_age < horizon_age <= 120:
@@ -2572,6 +2575,7 @@ def _run_monte_carlo(
     net_spend_by_year: list[float],
     paths: int | None = None,
     guardrails: GuardrailParams | None = None,
+    report_age: bool = True,
 ) -> dict[str, Any]:
     """Run one in-process decumulation over a prepared context.
 
@@ -2593,7 +2597,7 @@ def _run_monte_carlo(
         seed=ctx.seed,
         regime_seed=ctx.regime_seed,
         current_regime=ctx.current_regime,
-        current_age=ctx.current_age,
+        current_age=ctx.current_age if report_age else None,
         guardrails=guardrails,
         goal_funding_schedule=ctx.goal_funding_schedule,
     )
@@ -2617,12 +2621,16 @@ def _monte_carlo_decumulation_tool(
     body: dict[str, Any], market: MarketDataProvider, regime_engine: RegimeEngine
 ) -> dict[str, Any]:
     """``monte_carlo_decumulation`` — the primary decumulation simulation."""
+    report_age = True
+    if "household" in body:
+        body, report_age = household_request(body)
     ctx = _prepare_monte_carlo(body, market, regime_engine)
     result = _run_monte_carlo(
         ctx,
         initial_balance=ctx.initial_balance,
         net_spend_by_year=ctx.net_spend,
         guardrails=ctx.guardrails,
+        report_age=report_age,
     )
     if ctx.goal_funding_schedule:
         result["goalFundingPolicy"] = {
