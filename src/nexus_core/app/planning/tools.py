@@ -2472,7 +2472,8 @@ def _prepare_monte_carlo(
         for a in asset_classes
     ]
 
-    # Optional retirementAge: the portfolio accumulates untouched until then,
+    # Optional retirementAge: the portfolio accumulates until then, adding any
+    # optional annualContribution each year (applied by the tool, not here),
     # then decumulates. Omitted ⇒ currentAge (withdraw from the start).
     retirement_age = body.get("retirementAge")
     if retirement_age is None:
