@@ -2294,3 +2294,84 @@ def test_two_worker_snapshot_and_survivors() -> None:
         assert error.status_code == 400
         field = next(iter(invalid))
         assert (field if field in request else "Unexpected field") in error.text
+
+
+def _household_request() -> dict[str, Any]:
+    body = _MC_PAYLOAD.copy()
+    for key in ("currentAge", "retirementAge", "horizonAge", "guaranteedIncome", "filingStatus"):
+        del body[key]
+    body["household"] = {
+        "version": "household.v1",
+        "asOfYear": 2030,
+        "spendingStartYear": 2050,
+        "people": [
+            {
+                "currentAge": 45,
+                "terminalAge": 95,
+                "benefit": {
+                    "kind": "benefit",
+                    "annualAmount": 42000,
+                    "startYear": 2052,
+                    "colaRate": 0.02,
+                },
+            }
+        ],
+    }
+    return body
+
+
+def test_household_one_person_matches_single_person() -> None:
+    client = _client()
+    url = "/api/planning/tools/monte_carlo_decumulation"
+    original = client.post(url, json=_MC_PAYLOAD)
+    household = client.post(url, json=_household_request())
+    assert original.status_code == household.status_code == 200
+    assert original.json() == household.json()
+
+
+def test_household_shares_one_portfolio_and_stops_each_benefit_at_its_horizon() -> None:
+    client = _client()
+    url = "/api/planning/tools/monte_carlo_decumulation"
+    body = _household_request()
+    body["spendColaRate"] = 0
+    scope = body["household"]
+    scope["spendingStartYear"] = 2031
+    scope["people"] = [
+        {
+            "currentAge": 80,
+            "terminalAge": 83,
+            "benefit": {"kind": "benefit", "annualAmount": 10000, "startYear": 2028},
+        },
+        {
+            "currentAge": 72,
+            "terminalAge": 77,
+            "benefit": {"kind": "benefit", "annualAmount": 20000, "startYear": 2032},
+        },
+    ]
+    # No draw or deposit in 2030. Then one benefit, both, then only the second.
+    reference = {
+        **_MC_PAYLOAD,
+        "currentAge": 72,
+        "horizonAge": 77,
+        "retirementAge": 73,
+        "guaranteedIncome": [],
+        "spendSchedule": [
+            {"mode": "override", "startAge": age, "amount": amount}
+            for age, amount in enumerate((110000, 90000, 100000, 100000), start=73)
+        ],
+    }
+    result = client.post(url, json=body)
+    assert result.status_code == 200
+    output = result.json()
+    assert (
+        output["medianBalanceByYear"]
+        == client.post(url, json=reference).json()["medianBalanceByYear"]
+    )
+    assert "depletionAgePercentiles" not in output["depletionStats"]
+    assert all("age" not in row for row in output["depletionCurve"])
+    scope["people"].reverse()
+    assert client.post(url, json=body).json() == output
+    scope["people"][0]["benefit"] = {"kind": "none"}
+    assert client.post(url, json=body).status_code == 200
+    del scope["people"][0]["benefit"]
+    assert client.post(url, json=body).status_code == 400

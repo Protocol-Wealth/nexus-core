@@ -260,6 +260,42 @@ The gateway (`app/planning/gateway.py`) rejects identity-shaped keys anywhere in
 the request body and echoes `contractVersion: "0.1.0"` on success. The composite
 Roth/IRMAA case object has its own `PLANNING_CONTRACT_VERSION = "1.1.0"`.
 
+### Household Monte Carlo
+
+For `monte_carlo_decumulation`, the optional `household` object replaces
+`currentAge`, `horizonAge`, `retirementAge` and `guaranteedIncome` together.
+The gateway version and individual request are unchanged. An example scope is
+
+```json
+{
+  "household": {
+    "version": "household.v1",
+    "asOfYear": 2030,
+    "spendingStartYear": 2035,
+    "people": [
+      {"currentAge": 60, "terminalAge": 90, "benefit": {"kind": "none"}},
+      {"currentAge": 58, "terminalAge": 95, "benefit": {
+        "kind": "benefit", "annualAmount": 24000, "startYear": 2037
+      }}
+    ]
+  }
+}
+```
+
+Send one or two anonymous people. A missing benefit is unresolved and fails
+validation. Amounts are annual at the later of the start year and the as-of
+year. Optional benefit `colaRate` is a fraction from 0 through 1, default 0.
+Benefits stop before the person's terminal age. The projection runs for the
+longer remaining horizon. Two-person depletion results use years only.
+
+The caller supplies one confirmed `annualSpend` in as-of dollars and one
+ownership-deduplicated `accounts` list with the usual market inputs. Before
+the chosen spending year (within the projection), assets grow without draws
+or contributions. Thereafter a single inflation-adjusted draw is reduced
+by active benefits, with surplus retained. Both people share one return path
+per trial. This version supports static spending only and excludes survivor
+transfers, spending changes at death and taxes.
+
 `/api/lp/aerodrome/{token_id}/analytics` brings the same engine to Aerodrome
 Slipstream on Base — a Uniswap-V3 CLMM sibling. No Slipstream subgraph exists on
 The Graph, so `data/onchain/slipstream.py` reads position state directly on-chain
