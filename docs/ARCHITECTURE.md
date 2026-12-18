@@ -295,7 +295,10 @@ household `annualContribution` (non-negative, default 0) adds that flat nominal
 amount to the portfolio before growth in each year from the as-of year through
 the year before spending starts, and the output then carries
 `householdContribution` with `annualAmount`, `firstYear` and `lastYear`. A
-contribution needs `spendingStartYear` after `asOfYear`. Thereafter a single
+contribution needs `spendingStartYear` after `asOfYear`. The individual request
+takes the same top-level `annualContribution` for each year before
+`retirementAge`, which must then be after `currentAge`, and reports it as
+`annualContribution` with `annualAmount`, `firstAge` and `lastAge`. Thereafter a single
 inflation-adjusted draw is reduced by active benefits, with surplus retained.
 Both people share one return path per trial. This version supports static spending only and excludes survivor
 transfers, spending changes at death and taxes.

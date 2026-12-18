@@ -300,7 +300,8 @@ npx @modelcontextprotocol/inspector nexus-core mcp</code></pre>
   </ul>
   <div class="note">
     <code>monte_carlo_decumulation</code> takes an optional <code>retirementAge</code>:
-    the portfolio accumulates untouched until that age, then decumulates. Omit it
+    the portfolio accumulates until that age, adding any optional
+    <code>annualContribution</code> each year, then decumulates. Omit it
     and the engine withdraws from <code>currentAge</code>. Optional <code>spendSchedule</code> entries
     adjust the gross spend after retirement age: <code>delta</code> adds a
     recurring bump/reduction over an age range, <code>override</code> replaces

@@ -2402,26 +2402,24 @@ def test_household_one_person_contribution_matches_single_person() -> None:
     url = "/api/planning/tools/monte_carlo_decumulation"
     body = _household_request()
     body["household"]["annualContribution"] = 25000
-    # The single-person call states the same flat pre-retirement saving as a
-    # negative draw from currentAge 45 through 64 (spending starts in 2050).
-    reference = {
-        **_MC_PAYLOAD,
-        "retirementAge": 45,
-        "spendSchedule": [
-            {"mode": "override", "startAge": 45, "endAge": 64, "amount": 0},
-            {"startAge": 45, "endAge": 64, "amount": -25000},
-        ],
-    }
-    original = client.post(url, json=reference)
+    # Same seed, same saving through the single-person field: retirementAge 65
+    # is spending start 2050 for a person aged 45 in 2030.
+    original = client.post(url, json={**_MC_PAYLOAD, "annualContribution": 25000})
     household = client.post(url, json=body)
     assert original.status_code == household.status_code == 200
+    single = original.json()
     output = household.json()
+    assert single.pop("annualContribution") == {
+        "annualAmount": 25000,
+        "firstAge": 45,
+        "lastAge": 64,
+    }
     assert output.pop("householdContribution") == {
         "annualAmount": 25000,
         "firstYear": 2030,
         "lastYear": 2049,
     }
-    assert original.json() == output
+    assert single == output
 
 
 def test_household_contribution_adds_each_year_before_spending_starts() -> None:
@@ -2462,3 +2460,33 @@ def test_household_contribution_adds_each_year_before_spending_starts() -> None:
     scope["annualContribution"] = 10000
     scope["spendingStartYear"] = 2030
     assert client.post(url, json=body).status_code == 400
+
+
+def test_single_person_contribution_adds_each_year_before_retirement() -> None:
+    client = _client()
+    url = "/api/planning/tools/monte_carlo_decumulation"
+    # Pinned returns: zero mean and zero volatility, so every path is identical.
+    body = {
+        **_MC_PAYLOAD,
+        "returnModel": "multivariate_normal",
+        "assetClasses": [
+            {**asset, "expectedReturn": 0, "volatility": 0} for asset in _MC_PAYLOAD["assetClasses"]
+        ],
+    }
+    without = client.post(url, json=body).json()
+    assert "annualContribution" not in without
+    assert client.post(url, json={**body, "annualContribution": 0}).json() == without
+    output = client.post(url, json={**body, "annualContribution": 10000}).json()
+    assert output["annualContribution"] == {"annualAmount": 10000, "firstAge": 45, "lastAge": 64}
+    rise = [
+        round(a - b, 2)
+        for a, b in zip(output["medianBalanceByYear"], without["medianBalanceByYear"], strict=True)
+    ]
+    # Ages 45 through 64 each add 10,000; from retirement at 65 the saving stops.
+    assert rise[:20] == [10000 * (year + 1) for year in range(20)]
+    assert rise[20] == 200000
+    assert without["medianBalanceByYear"][:20] == [1500000] * 20
+    for bad in (-1, "10000", True, None):
+        assert client.post(url, json={**body, "annualContribution": bad}).status_code == 400
+    retired = {**body, "retirementAge": 45, "annualContribution": 10000}
+    assert client.post(url, json=retired).status_code == 400
