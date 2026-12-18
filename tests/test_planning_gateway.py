@@ -2395,3 +2395,70 @@ def test_household_shares_one_portfolio_and_stops_each_benefit_at_its_horizon() 
     assert client.post(url, json=body).status_code == 200
     del scope["people"][0]["benefit"]
     assert client.post(url, json=body).status_code == 400
+
+
+def test_household_one_person_contribution_matches_single_person() -> None:
+    client = _client()
+    url = "/api/planning/tools/monte_carlo_decumulation"
+    body = _household_request()
+    body["household"]["annualContribution"] = 25000
+    # The single-person call states the same flat pre-retirement saving as a
+    # negative draw from currentAge 45 through 64 (spending starts in 2050).
+    reference = {
+        **_MC_PAYLOAD,
+        "retirementAge": 45,
+        "spendSchedule": [
+            {"mode": "override", "startAge": 45, "endAge": 64, "amount": 0},
+            {"startAge": 45, "endAge": 64, "amount": -25000},
+        ],
+    }
+    original = client.post(url, json=reference)
+    household = client.post(url, json=body)
+    assert original.status_code == household.status_code == 200
+    output = household.json()
+    assert output.pop("householdContribution") == {
+        "annualAmount": 25000,
+        "firstYear": 2030,
+        "lastYear": 2049,
+    }
+    assert original.json() == output
+
+
+def test_household_contribution_adds_each_year_before_spending_starts() -> None:
+    client = _client()
+    url = "/api/planning/tools/monte_carlo_decumulation"
+    body = _household_request()
+    # Pinned returns: zero mean and zero volatility, so every path is identical.
+    body["returnModel"] = "multivariate_normal"
+    body["assetClasses"] = [
+        {**asset, "expectedReturn": 0, "volatility": 0} for asset in body["assetClasses"]
+    ]
+    scope = body["household"]
+    scope["spendingStartYear"] = 2034
+    scope["people"] = [
+        {"currentAge": 60, "terminalAge": 90, "benefit": {"kind": "none"}},
+        {
+            "currentAge": 58,
+            "terminalAge": 95,
+            "benefit": {"kind": "benefit", "annualAmount": 24000, "startYear": 2036},
+        },
+    ]
+    without = client.post(url, json=body).json()
+    scope["annualContribution"] = 0
+    assert client.post(url, json=body).json() == without
+    scope["annualContribution"] = 10000
+    output = client.post(url, json=body).json()
+    assert output["householdContribution"]["lastYear"] == 2033
+    rise = [
+        round(a - b, 2)
+        for a, b in zip(
+            output["medianBalanceByYear"][:4], without["medianBalanceByYear"][:4], strict=True
+        )
+    ]
+    assert rise == [10000, 20000, 30000, 40000]
+    assert without["medianBalanceByYear"][:4] == [1500000] * 4
+    scope["annualContribution"] = -1
+    assert client.post(url, json=body).status_code == 400
+    scope["annualContribution"] = 10000
+    scope["spendingStartYear"] = 2030
+    assert client.post(url, json=body).status_code == 400

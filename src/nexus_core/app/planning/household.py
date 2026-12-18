@@ -44,6 +44,7 @@ class _Household(_Input):
     as_of_year: int = Field(ge=1000, le=9999)
     spending_start_year: int = Field(ge=1000, le=9999)
     people: list[_Person] = Field(min_length=1, max_length=2)
+    annual_contribution: float = Field(default=0, ge=0)
 
 
 # Never silently combine an individual timeline, another income source or
@@ -62,8 +63,11 @@ _SHARED = {
 }
 
 
-def household_request(body: dict[str, Any]) -> tuple[dict[str, Any], bool]:
-    """Return the existing simulation inputs and whether ages can label the output."""
+def household_request(
+    body: dict[str, Any],
+) -> tuple[dict[str, Any], bool, dict[str, Any] | None]:
+    """Return the existing simulation inputs, whether ages can label the output,
+    and the household contribution to report (None when there is none)."""
     if set(body) - _SHARED - {"household"}:
         raise PlanningInputError("unsupported or conflicting fields for household.v1")
     try:
@@ -78,6 +82,17 @@ def household_request(body: dict[str, Any]) -> tuple[dict[str, Any], bool]:
     start = scope.spending_start_year - scope.as_of_year
     if not 0 <= start < axis.years:
         raise PlanningInputError("spendingStartYear must fall within the projection")
+    contribution = None
+    if scope.annual_contribution:
+        if start == 0:
+            raise PlanningInputError("annualContribution needs spendingStartYear after asOfYear")
+        # Flat nominal saving each year before spending starts, as the
+        # single-person accumulation years model it.
+        contribution = {
+            "annualAmount": scope.annual_contribution,
+            "firstYear": scope.as_of_year,
+            "lastYear": scope.spending_start_year - 1,
+        }
 
     schedule = []
     for person in scope.people:
@@ -106,4 +121,4 @@ def household_request(body: dict[str, Any]) -> tuple[dict[str, Any], bool]:
         retirementAge=axis.current_age + start,
         spendSchedule=schedule,
     )
-    return request, len(scope.people) == 1
+    return request, len(scope.people) == 1, contribution

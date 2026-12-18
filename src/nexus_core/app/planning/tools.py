@@ -2622,16 +2622,22 @@ def _monte_carlo_decumulation_tool(
 ) -> dict[str, Any]:
     """``monte_carlo_decumulation`` — the primary decumulation simulation."""
     report_age = True
+    contribution = None
     if "household" in body:
-        body, report_age = household_request(body)
+        body, report_age, contribution = household_request(body)
     ctx = _prepare_monte_carlo(body, market, regime_engine)
+    net_spend = ctx.net_spend
+    if contribution is not None:
+        net_spend = _schedule_for(ctx, annual_contribution=contribution["annualAmount"])
     result = _run_monte_carlo(
         ctx,
         initial_balance=ctx.initial_balance,
-        net_spend_by_year=ctx.net_spend,
+        net_spend_by_year=net_spend,
         guardrails=ctx.guardrails,
         report_age=report_age,
     )
+    if contribution is not None:
+        result["householdContribution"] = contribution
     if ctx.goal_funding_schedule:
         result["goalFundingPolicy"] = {
             "mode": "priority_then_earlier_year_then_input_order",

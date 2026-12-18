@@ -290,10 +290,14 @@ longer remaining horizon. Two-person depletion results use years only.
 
 The caller supplies one confirmed `annualSpend` in as-of dollars and one
 ownership-deduplicated `accounts` list with the usual market inputs. Before
-the chosen spending year (within the projection), assets grow without draws
-or contributions. Thereafter a single inflation-adjusted draw is reduced
-by active benefits, with surplus retained. Both people share one return path
-per trial. This version supports static spending only and excludes survivor
+the chosen spending year (within the projection), nothing is drawn. An optional
+household `annualContribution` (non-negative, default 0) adds that flat nominal
+amount to the portfolio before growth in each year from the as-of year through
+the year before spending starts, and the output then carries
+`householdContribution` with `annualAmount`, `firstYear` and `lastYear`. A
+contribution needs `spendingStartYear` after `asOfYear`. Thereafter a single
+inflation-adjusted draw is reduced by active benefits, with surplus retained.
+Both people share one return path per trial. This version supports static spending only and excludes survivor
 transfers, spending changes at death and taxes.
 
 `/api/lp/aerodrome/{token_id}/analytics` brings the same engine to Aerodrome
