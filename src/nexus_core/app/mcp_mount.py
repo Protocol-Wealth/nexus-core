@@ -74,14 +74,16 @@ _PLANNING_TOOL_DESCRIPTIONS = {
     "risk_based_guardrails": (
         "Probability-of-success spending guardrails for one plan, over the same "
         "in-process Monte Carlo decumulation engine and pinned seed as solve_goal. "
-        "Pass optional `thresholds` {upper, target, lower} (defaults 0.90/0.80/0.70) "
+        "Pass optional `preset` ('classic' default or 'fitzpatrick_tharp' with "
+        "1.00/0.80/0.25 thresholds, asymmetric 0.80/0.45 resets, and 5% anti-whipsaw "
+        "filter), optional `spendingCurve` ('flat' default or 'blanchett_smile'), "
+        "optional `thresholds` {upper, target, lower} (defaults 0.90/0.80/0.70 classic), "
         "and the rest of a full monte_carlo_decumulation body (static spending; omit "
-        "Guyton-Klinger `guardrails`). Returns today's success and zone "
-        "(above_upper / within_band / below_lower), the starting portfolio values at "
-        "which success would reach the upper and lower thresholds, the annual spend "
-        "that returns the plan to the target today, and the spend that would do so at "
-        "each trigger. Identity-free (numbers + enums). Advisor analysis, not advice. "
-        "JSON request object in `body`."
+        "Guyton-Klinger `guardrails`). Returns today's success, zone, client-safe "
+        "`status` ('on_track' | 'raise_available' | 'review_recommended'), trigger "
+        "portfolio values, reset targets, anti-whipsaw outcome, spending curve preview, "
+        "and pinned determinism metadata. Identity-free (numbers + enums). Advisor "
+        "analysis, not advice. JSON request object in `body`."
     ),
     "analyze_goals": (
         "Goal-based funding analysis: for each financial goal (education, home, "
