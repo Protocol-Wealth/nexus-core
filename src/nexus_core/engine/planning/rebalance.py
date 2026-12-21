@@ -120,11 +120,19 @@ def tax_aware_trim_preview(
             raise ValueError(f"lot {lot_id} requires a non-empty string symbol")
         if bucket not in _TRIM_BUCKET_ORDER:
             raise ValueError(f"lot {lot_id} has invalid taxBucket: {bucket!r}")
-        if isinstance(market_value, bool) or not isinstance(market_value, (int, float)) or market_value <= 0:
+        if (
+            isinstance(market_value, bool)
+            or not isinstance(market_value, (int, float))
+            or market_value <= 0
+        ):
             raise ValueError(f"lot {lot_id} requires marketValueUsd > 0")
 
         raw_basis = item.get("costBasisUsd")
-        has_basis = raw_basis is not None and not isinstance(raw_basis, bool) and isinstance(raw_basis, (int, float))
+        has_basis = (
+            raw_basis is not None
+            and not isinstance(raw_basis, bool)
+            and isinstance(raw_basis, (int, float))
+        )
         holding_period = item.get("holdingPeriod", "unknown")
         if holding_period not in ("short_term", "long_term", "unknown"):
             raise ValueError(f"lot {lot_id} has invalid holdingPeriod: {holding_period!r}")
@@ -138,7 +146,12 @@ def tax_aware_trim_preview(
             sort_sub = (0, 0.0)
             missing_basis = False
             gain_ratio: float | None = None
-        elif bucket == "taxable" and has_basis:
+        elif (
+            bucket == "taxable"
+            and raw_basis is not None
+            and not isinstance(raw_basis, bool)
+            and isinstance(raw_basis, (int, float))
+        ):
             basis = float(raw_basis)
             if basis < 0:
                 raise ValueError(f"lot {lot_id} costBasisUsd must be >= 0")
@@ -163,7 +176,13 @@ def tax_aware_trim_preview(
                     "taxBucket": bucket,
                     "holdingPeriod": holding_period,
                     "marketValueUsd": mv,
-                    "costBasisUsd": float(raw_basis) if has_basis else None,
+                    "costBasisUsd": (
+                        float(raw_basis)
+                        if raw_basis is not None
+                        and not isinstance(raw_basis, bool)
+                        and isinstance(raw_basis, (int, float))
+                        else None
+                    ),
                     "missingCostBasis": missing_basis,
                     "washSaleWindow30d": wash_risk,
                     "taxPerDollar": tax_per_dollar,
@@ -203,7 +222,9 @@ def tax_aware_trim_preview(
                 "taxBucket": lot["taxBucket"],
                 "holdingPeriod": lot["holdingPeriod"],
                 "trimAmountUsd": round(trim_usd, 2),
-                "costBasisUsd": round(lot["costBasisUsd"], 2) if lot["costBasisUsd"] is not None else None,
+                "costBasisUsd": round(lot["costBasisUsd"], 2)
+                if lot["costBasisUsd"] is not None
+                else None,
                 "missingCostBasis": lot["missingCostBasis"],
                 "washSaleWindow30d": lot["washSaleWindow30d"],
                 "estimatedTaxUsd": est_tax,
