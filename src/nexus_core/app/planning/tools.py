@@ -2269,9 +2269,7 @@ def _parse_spending_curve(body: dict[str, Any]) -> str:
     if raw is None:
         return "flat"
     if not isinstance(raw, str) or raw not in _SPENDING_CURVES:
-        raise PlanningInputError(
-            f"spendingCurve must be one of {', '.join(_SPENDING_CURVES)}"
-        )
+        raise PlanningInputError(f"spendingCurve must be one of {', '.join(_SPENDING_CURVES)}")
     return raw
 
 
@@ -3095,9 +3093,7 @@ def _parse_guardrail_preset(body: dict[str, Any]) -> str:
     if raw is None:
         return "classic"
     if not isinstance(raw, str) or raw not in _GUARDRAIL_PRESETS:
-        raise PlanningInputError(
-            f"preset must be one of {', '.join(_GUARDRAIL_PRESETS)}"
-        )
+        raise PlanningInputError(f"preset must be one of {', '.join(_GUARDRAIL_PRESETS)}")
     return raw
 
 
