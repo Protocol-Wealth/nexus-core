@@ -368,13 +368,16 @@ register via `@mcp.tool()`. Responses optionally flow through adopter-supplied
 ```python
 from nexus_core.mcp.server import build_server
 
+
 def my_pii_filter(tool_name, response, *, auth_context=None):
     # adopter-implemented PII redaction
     return response
 
+
 def my_tier_filter(tool_name, response, *, auth_context=None):
     # adopter-implemented tier-based response scrubbing
     return response
+
 
 server = build_server(
     regime_engine=engine,

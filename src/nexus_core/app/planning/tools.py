@@ -2260,6 +2260,63 @@ def _parse_monte_carlo_goal_schedule(
     return rows
 
 
+_SPENDING_CURVES = ("flat", "blanchett_smile")
+_GUARDRAIL_PRESETS = ("classic", "fitzpatrick_tharp")
+
+
+def _parse_spending_curve(body: dict[str, Any]) -> str:
+    raw = body.get("spendingCurve")
+    if raw is None:
+        return "flat"
+    if not isinstance(raw, str) or raw not in _SPENDING_CURVES:
+        raise PlanningInputError(f"spendingCurve must be one of {', '.join(_SPENDING_CURVES)}")
+    return raw
+
+
+def _spending_curve_multiplier(age: int, retirement_age: int, curve: str) -> float:
+    """Blanchett (2014) Retirement Spending Smile real multiplier by age.
+
+    - ``flat``: 1.0 across all retirement years.
+    - ``blanchett_smile``: 1.00 at retirement, gently eases to 0.87 around
+      retirement+15 (slow-go years), then lifts smoothly to 0.95 by
+      retirement+30 (late-life healthcare uptick). Deterministic, pure cosine.
+    """
+    if curve != "blanchett_smile" or age <= retirement_age:
+        return 1.0
+    t = age - retirement_age
+    if t <= 15:
+        return round(0.935 + 0.065 * math.cos(math.pi * t / 15.0), 6)
+    u = min(1.0, (t - 15) / 15.0)
+    return round(0.91 - 0.04 * math.cos(math.pi * u), 6)
+
+
+def _spending_schedule_preview(
+    *,
+    current_age: int,
+    retirement_age: int,
+    years: int,
+    annual_spend: float,
+    spend_cola: float,
+    curve: str,
+) -> list[dict[str, Any]]:
+    preview: list[dict[str, Any]] = []
+    for year in range(years):
+        age = current_age + year
+        if age < retirement_age:
+            continue
+        mult = _spending_curve_multiplier(age, retirement_age, curve)
+        nominal = round(annual_spend * mult * (1.0 + spend_cola) ** year, 2)
+        preview.append(
+            {
+                "yearIndex": year,
+                "age": age,
+                "realMultiplier": mult,
+                "nominalSpend": nominal,
+            }
+        )
+    return preview
+
+
 def _net_spend_schedule(
     *,
     current_age: int,
@@ -2305,6 +2362,7 @@ def _net_spend_schedule(
         parsed.append((float(amount), start, float(cola)))
 
     spend_entries = _parse_spend_schedule(body)
+    spending_curve = _parse_spending_curve(body)
     schedule: list[float] = []
     ltc_costs = ltc_shock_schedule(ltc_shock, current_age=current_age, years=years)
     for year in range(years):
@@ -2317,7 +2375,8 @@ def _net_spend_schedule(
             else:
                 schedule.append(ltc_cost)  # accumulation: shock costs still stress assets
             continue
-        spend = annual_spend * (1.0 + spend_cola) ** year
+        mult = _spending_curve_multiplier(age, retirement_age, spending_curve)
+        spend = annual_spend * mult * (1.0 + spend_cola) ** year
         spend = _apply_spend_schedule(base_spend=spend, age=age, entries=spend_entries)
         spend += ltc_cost
         income_total = sum(
@@ -2676,6 +2735,17 @@ def _monte_carlo_decumulation_tool(
     )
     if contribution is not None:
         result[marker] = contribution
+    spending_curve = _parse_spending_curve(body)
+    if spending_curve != "flat":
+        result["spendingCurve"] = spending_curve
+        result["spendingSchedulePreview"] = _spending_schedule_preview(
+            current_age=ctx.current_age,
+            retirement_age=ctx.retirement_age,
+            years=ctx.years,
+            annual_spend=ctx.annual_spend,
+            spend_cola=ctx.spend_cola,
+            curve=spending_curve,
+        )
     if ctx.goal_funding_schedule:
         result["goalFundingPolicy"] = {
             "mode": "priority_then_earlier_year_then_input_order",
@@ -3001,6 +3071,10 @@ def _solve_goal_tool(
 # Every number comes from the SAME in-process decumulation engine and pinned
 # seed as solve_goal; no second simulation exists. Advisor analysis only.
 _GUARDRAIL_DEFAULTS = {"upper": 0.90, "target": 0.80, "lower": 0.70}
+_FITZPATRICK_THARP_DEFAULTS = {"upper": 1.0, "target": 0.80, "lower": 0.25}
+_FITZPATRICK_THARP_RESETS = {"upperResetTarget": 0.80, "lowerResetTarget": 0.45}
+_FITZPATRICK_THARP_MIN_CHANGE_PCT = 0.05
+_GUARDRAIL_BALANCE_PROBES = 6
 # Cost guard (review of ccdd246, finding 2): one request runs several searches
 # plus full-path confirmations, so paths are capped below the general engine
 # limit (default 5,000 when omitted) and the estimated total simulated cells are
@@ -3014,34 +3088,71 @@ _GUARDRAIL_CEILING_PROBES = 12
 _GUARDRAIL_FULL_RUNS = 7
 
 
-def _guardrail_thresholds(body: dict[str, Any]) -> dict[str, float]:
+def _parse_guardrail_preset(body: dict[str, Any]) -> str:
+    raw = body.get("preset")
+    if raw is None:
+        return "classic"
+    if not isinstance(raw, str) or raw not in _GUARDRAIL_PRESETS:
+        raise PlanningInputError(f"preset must be one of {', '.join(_GUARDRAIL_PRESETS)}")
+    return raw
+
+
+def _parse_min_change_pct(body: dict[str, Any], *, preset: str) -> float:
+    raw = body.get("minChangePct")
+    if raw is None:
+        return _FITZPATRICK_THARP_MIN_CHANGE_PCT if preset == "fitzpatrick_tharp" else 0.0
+    val = _finite_number(raw, "minChangePct")
+    if not 0.0 <= val <= 0.5:
+        raise PlanningInputError("minChangePct must lie within [0, 0.5]")
+    return val
+
+
+def _guardrail_thresholds(body: dict[str, Any], *, preset: str = "classic") -> dict[str, float]:
     raw = body.get("thresholds")
     if raw is None:
         raw = {}
     if not isinstance(raw, dict):
         raise PlanningInputError("thresholds must be an object or null")
-    unknown = sorted(set(raw) - set(_GUARDRAIL_DEFAULTS))
+    defaults = _FITZPATRICK_THARP_DEFAULTS if preset == "fitzpatrick_tharp" else _GUARDRAIL_DEFAULTS
+    unknown = sorted(set(raw) - set(defaults))
     if unknown:
         raise PlanningInputError(
             f"thresholds has unknown key(s): {', '.join(unknown)} (allowed: upper, target, lower)"
         )
     resolved: dict[str, float] = {}
-    for key, default in _GUARDRAIL_DEFAULTS.items():
+    for key, default in defaults.items():
         value = raw.get(key, default)
         if value is None:
             value = default
         resolved[key] = _finite_number(value, f"thresholds.{key}")
-    if not 0.0 < resolved["lower"] < resolved["target"] < resolved["upper"] < 1.0:
+    if preset == "fitzpatrick_tharp":
+        if not 0.0 < resolved["lower"] < resolved["target"] < resolved["upper"] <= 1.0:
+            raise PlanningInputError(
+                "thresholds must satisfy 0 < lower < target < upper <= 1 for fitzpatrick_tharp"
+            )
+    elif not 0.0 < resolved["lower"] < resolved["target"] < resolved["upper"] < 1.0:
         raise PlanningInputError("thresholds must satisfy 0 < lower < target < upper < 1")
     return resolved
 
 
 def _guardrail_zone(success: float, thresholds: dict[str, float]) -> str:
-    if success > thresholds["upper"]:
+    if thresholds["upper"] >= 1.0:
+        if success >= 1.0:
+            return "above_upper"
+    elif success > thresholds["upper"]:
         return "above_upper"
     if success < thresholds["lower"]:
         return "below_lower"
     return "within_band"
+
+
+def _client_guardrail_status(zone: str, *, suppressed: bool) -> str:
+    """Closed client-facing status enum — never emits ``FAILURE``."""
+    if suppressed or zone == "within_band":
+        return "on_track"
+    if zone == "above_upper":
+        return "raise_available"
+    return "review_recommended"
 
 
 def _spend_to_target(
@@ -3098,6 +3209,19 @@ def _balance_at_threshold(ctx: _MonteCarloContext, *, threshold: float) -> dict[
     """Solve the starting portfolio value at which success equals ``threshold``."""
     solve_paths = min(ctx.paths, _SOLVE_PATHS)
     lo, hi = _default_solve_bounds("initial_savings", ctx)
+    if threshold >= 1.0:
+        for _ in range(_GUARDRAIL_BALANCE_PROBES):
+            if (
+                _mc_success(
+                    ctx,
+                    initial_balance=hi,
+                    net_spend_by_year=ctx.net_spend,
+                    paths=solve_paths,
+                )
+                >= threshold
+            ):
+                break
+            hi *= 2.0
     result = solve_monotone(
         evaluate=lambda x: _mc_success(
             ctx, initial_balance=x, net_spend_by_year=ctx.net_spend, paths=solve_paths
@@ -3116,25 +3240,83 @@ def _balance_at_threshold(ctx: _MonteCarloContext, *, threshold: float) -> dict[
     }
 
 
+def _evaluate_anti_whipsaw(
+    *,
+    zone: str,
+    annual_spend: float,
+    reset_spend: dict[str, Any] | None,
+    min_change_pct: float,
+) -> dict[str, Any]:
+    """Suppress guardrail paycheck edits smaller than ``min_change_pct``."""
+    if zone == "within_band" or reset_spend is None or not reset_spend.get("feasible"):
+        return {
+            "minChangePct": round(min_change_pct, 4),
+            "suppressed": False,
+            "rawAnnualChange": 0.0,
+            "effectiveAnnualChange": 0.0,
+            "effectiveAnnualSpend": round(annual_spend, 2),
+        }
+    raw_change = float(reset_spend["annualChange"])
+    change_pct = abs(raw_change) / annual_spend if annual_spend > 0 else 0.0
+    suppressed = min_change_pct > 0.0 and change_pct < min_change_pct
+    if suppressed:
+        return {
+            "minChangePct": round(min_change_pct, 4),
+            "suppressed": True,
+            "rawAnnualChange": round(raw_change, 2),
+            "effectiveAnnualChange": 0.0,
+            "effectiveAnnualSpend": round(annual_spend, 2),
+        }
+    return {
+        "minChangePct": round(min_change_pct, 4),
+        "suppressed": False,
+        "rawAnnualChange": round(raw_change, 2),
+        "effectiveAnnualChange": round(raw_change, 2),
+        "effectiveAnnualSpend": round(float(reset_spend["annualSpend"]), 2),
+    }
+
+
 def _risk_based_guardrails_tool(
     body: dict[str, Any], market: MarketDataProvider, regime_engine: RegimeEngine
 ) -> dict[str, Any]:
     """``risk_based_guardrails`` — probability-of-success guardrails for one plan.
 
-    Parses ``{ thresholds?: {upper, target, lower}, ...baseMonteCarloBody }``.
+    Parses ``{ preset?, spendingCurve?, minChangePct?, thresholds?: {upper, target, lower}, ...baseMonteCarloBody }``.
     Returns today's success and zone, the portfolio values at which success
     would reach the upper and lower thresholds (static spending), the annual
     spend that returns the plan to ``target`` today, and the spend that would
-    return it to ``target`` if the portfolio reached each trigger. Numbers and
-    enums only; an illustration for the advisor, not advice.
+    return it to its reset target if the portfolio reached each trigger.
+    Supports ``preset="fitzpatrick_tharp"`` (100%/80%/25% with asymmetric
+    80%/45% resets and 5% anti-whipsaw) and ``spendingCurve="blanchett_smile"``.
+    Numbers and enums only; an illustration for the advisor, not advice.
     """
     if body.get("guardrails") is not None:
         raise PlanningInputError(
             "risk_based_guardrails models static spending; omit the Guyton-Klinger "
             "'guardrails' rules (run monte_carlo_decumulation for those)"
         )
-    thresholds = _guardrail_thresholds(body)
-    mc_body = {k: v for k, v in body.items() if k != "thresholds"}
+    preset = _parse_guardrail_preset(body)
+    spending_curve = _parse_spending_curve(body)
+    min_change_pct = _parse_min_change_pct(body, preset=preset)
+    thresholds = _guardrail_thresholds(body, preset=preset)
+    upper_reset_target = (
+        _FITZPATRICK_THARP_RESETS["upperResetTarget"]
+        if preset == "fitzpatrick_tharp"
+        else thresholds["target"]
+    )
+    lower_reset_target = (
+        _FITZPATRICK_THARP_RESETS["lowerResetTarget"]
+        if preset == "fitzpatrick_tharp"
+        else thresholds["target"]
+    )
+    cma_as_of = body.get("capitalMarketAssumptionsAsOf") or body.get("asOf")
+    if cma_as_of is not None and not isinstance(cma_as_of, str):
+        raise PlanningInputError("capitalMarketAssumptionsAsOf must be an ISO date string or null")
+    if isinstance(cma_as_of, str):
+        cma_as_of = _validate_iso_date(cma_as_of, "capitalMarketAssumptionsAsOf")
+
+    extra_keys = {"thresholds", "preset", "minChangePct", "capitalMarketAssumptionsAsOf"}
+    mc_body = {k: v for k, v in body.items() if k not in extra_keys}
     mc_body.setdefault("seed", _SOLVE_SEED)
     mc_body.setdefault("paths", _GUARDRAIL_MAX_PATHS)
     paths = mc_body["paths"]
@@ -3158,30 +3340,78 @@ def _risk_based_guardrails_tool(
         ctx, initial_balance=ctx.initial_balance, net_spend_by_year=ctx.net_spend
     )
     success = round(float(current["successProbability"]), 4)
+    zone = _guardrail_zone(success, thresholds)
     upper = _balance_at_threshold(ctx, threshold=thresholds["upper"])
     lower = _balance_at_threshold(ctx, threshold=thresholds["lower"])
     today = _spend_to_target(ctx, initial_balance=ctx.initial_balance, target=thresholds["target"])
     at_upper = _spend_to_target(
-        ctx, initial_balance=upper["portfolioValue"], target=thresholds["target"]
+        ctx, initial_balance=upper["portfolioValue"], target=upper_reset_target
     )
     at_lower = _spend_to_target(
-        ctx, initial_balance=lower["portfolioValue"], target=thresholds["target"]
+        ctx, initial_balance=lower["portfolioValue"], target=lower_reset_target
     )
+    if zone == "above_upper":
+        reset_today = (
+            today
+            if upper_reset_target == thresholds["target"]
+            else _spend_to_target(
+                ctx, initial_balance=ctx.initial_balance, target=upper_reset_target
+            )
+        )
+    elif zone == "below_lower":
+        reset_today = (
+            today
+            if lower_reset_target == thresholds["target"]
+            else _spend_to_target(
+                ctx, initial_balance=ctx.initial_balance, target=lower_reset_target
+            )
+        )
+    else:
+        reset_today = None
+
+    anti_whipsaw = _evaluate_anti_whipsaw(
+        zone=zone,
+        annual_spend=ctx.annual_spend,
+        reset_spend=reset_today,
+        min_change_pct=min_change_pct,
+    )
+    status = _client_guardrail_status(zone, suppressed=bool(anti_whipsaw["suppressed"]))
+    horizon_age = ctx.current_age + ctx.years
+    preview = _spending_schedule_preview(
+        current_age=ctx.current_age,
+        retirement_age=ctx.retirement_age,
+        years=ctx.years,
+        annual_spend=ctx.annual_spend,
+        spend_cola=ctx.spend_cola,
+        curve=spending_curve,
+    )
+
     applied: list[str] = []
     response: dict[str, Any] = {
         "method": "probability_of_success_guardrails",
         "basis": "static_spend_schedule_same_seed_engine",
+        "preset": preset,
+        "spendingCurve": spending_curve,
+        "status": status,
         "thresholds": {k: round(v, 4) for k, v in thresholds.items()},
+        "resetTargets": {
+            "upperResetTarget": round(upper_reset_target, 4),
+            "lowerResetTarget": round(lower_reset_target, 4),
+        },
+        "antiWhipsaw": anti_whipsaw,
         "portfolioValue": round(ctx.initial_balance, 2),
         "annualSpend": round(ctx.annual_spend, 2),
         "currentSuccess": success,
         "currentSuccessConfidenceInterval": current["successProbabilityConfidenceInterval"],
-        "zone": _guardrail_zone(success, thresholds),
+        "zone": zone,
         "triggers": {
             "upper": {**upper, "spendingAtTarget": at_upper},
             "lower": {**lower, "spendingAtTarget": at_lower},
         },
         "spendingAdjustment": {"targetSuccess": round(thresholds["target"], 4), **today},
+        "spendingSchedulePreview": preview,
+        "horizonAge": horizon_age,
+        "capitalMarketAssumptionsAsOf": cma_as_of,
         "pathsSearch": min(ctx.paths, _SOLVE_PATHS),
         "pathsConfirm": ctx.paths,
         "seedUsed": ctx.seed,

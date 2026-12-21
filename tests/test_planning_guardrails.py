@@ -281,3 +281,116 @@ def test_f4_echoes_ltc_shock_and_goals() -> None:
     assert impact["baselineSuccessProbability"] >= impact["withShockSuccessProbability"]
     assert shocked["goalFunding"] is not None
     assert shocked["goalFundingSchedule"]
+
+
+# ── Slice 2: Fitzpatrick-Tharp preset, anti-whipsaw, and Blanchett Smile ─────
+
+
+def test_fitzpatrick_tharp_preset_resets_and_status_enum() -> None:
+    out = _guardrails(
+        preset="fitzpatrick_tharp",
+        capitalMarketAssumptionsAsOf="2026-12-01",
+    )
+    assert out["preset"] == "fitzpatrick_tharp"
+    assert out["thresholds"] == {"upper": 1.0, "target": 0.8, "lower": 0.25}
+    assert out["resetTargets"] == {"upperResetTarget": 0.8, "lowerResetTarget": 0.45}
+    assert out["antiWhipsaw"]["minChangePct"] == 0.05
+    assert out["status"] in {"on_track", "raise_available", "review_recommended"}
+    assert "FAILURE" not in str(out)
+    assert out["horizonAge"] == _BASE["horizonAge"]
+    assert out["capitalMarketAssumptionsAsOf"] == "2026-12-01"
+    assert out["triggers"]["upper"]["portfolioValue"] > out["triggers"]["lower"]["portfolioValue"]
+    assert out["spendingCurve"] == "flat"
+    assert len(out["spendingSchedulePreview"]) == _BASE["horizonAge"] - _BASE["currentAge"]
+    # Determinism: same seed produces identical payload.
+    assert out == _guardrails(
+        preset="fitzpatrick_tharp",
+        capitalMarketAssumptionsAsOf="2026-12-01",
+    )
+
+
+def test_fitzpatrick_tharp_lower_trigger_resets_to_45_pct() -> None:
+    out = _guardrails(preset="fitzpatrick_tharp", annualSpend=280_000)
+    assert out["currentSuccess"] < 0.25
+    assert out["zone"] == "below_lower"
+    assert out["status"] == "review_recommended"
+    assert out["antiWhipsaw"]["suppressed"] is False
+    assert out["antiWhipsaw"]["effectiveAnnualChange"] < 0
+    lower_reset = out["triggers"]["lower"]["spendingAtTarget"]
+    assert abs(lower_reset["achievedSuccess"] - 0.45) <= 0.06
+
+
+def test_anti_whipsaw_suppresses_small_changes() -> None:
+    from nexus_core.app.planning.tools import _client_guardrail_status, _evaluate_anti_whipsaw
+
+    small = _evaluate_anti_whipsaw(
+        zone="below_lower",
+        annual_spend=100_000.0,
+        reset_spend={"feasible": True, "annualSpend": 96_000.0, "annualChange": -4_000.0},
+        min_change_pct=0.05,
+    )
+    assert small["suppressed"] is True
+    assert small["effectiveAnnualChange"] == 0.0
+    assert small["effectiveAnnualSpend"] == 100_000.0
+    assert _client_guardrail_status("below_lower", suppressed=True) == "on_track"
+
+    large = _evaluate_anti_whipsaw(
+        zone="below_lower",
+        annual_spend=100_000.0,
+        reset_spend={"feasible": True, "annualSpend": 95_000.0, "annualChange": -5_000.0},
+        min_change_pct=0.05,
+    )
+    assert large["suppressed"] is False
+    assert large["effectiveAnnualChange"] == -5_000.0
+    assert _client_guardrail_status("below_lower", suppressed=False) == "review_recommended"
+
+    raise_ok = _evaluate_anti_whipsaw(
+        zone="above_upper",
+        annual_spend=100_000.0,
+        reset_spend={"feasible": True, "annualSpend": 108_000.0, "annualChange": 8_000.0},
+        min_change_pct=0.05,
+    )
+    assert raise_ok["suppressed"] is False
+    assert _client_guardrail_status("above_upper", suppressed=False) == "raise_available"
+
+
+def test_blanchett_spending_smile_shape_and_mc_support() -> None:
+    out = _guardrails(
+        preset="fitzpatrick_tharp",
+        spendingCurve="blanchett_smile",
+        currentAge=65,
+        retirementAge=65,
+        horizonAge=96,
+        spendColaRate=0.0,
+    )
+    assert out["spendingCurve"] == "blanchett_smile"
+    by_age = {row["age"]: row["realMultiplier"] for row in out["spendingSchedulePreview"]}
+    assert by_age[65] == 1.0
+    assert 0.86 <= by_age[80] <= 0.88
+    assert by_age[80] < by_age[65]
+    assert by_age[95] > by_age[80]
+    assert abs(by_age[95] - 0.95) < 0.001
+
+    mc = _post(
+        "monte_carlo_decumulation",
+        {
+            **_BASE,
+            "currentAge": 65,
+            "retirementAge": 65,
+            "horizonAge": 96,
+            "spendColaRate": 0.0,
+            "spendingCurve": "blanchett_smile",
+            "seed": out["seedUsed"],
+        },
+    )
+    assert mc.status_code == 200, mc.text
+    mc_body = mc.json()
+    assert mc_body["spendingCurve"] == "blanchett_smile"
+    assert round(mc_body["successProbability"], 4) == out["currentSuccess"]
+
+
+def test_guardrails_rejects_invalid_preset_curve_and_min_change() -> None:
+    assert _post("risk_based_guardrails", {**_BASE, "preset": "unknown"}).status_code == 400
+    assert _post("risk_based_guardrails", {**_BASE, "spendingCurve": "zigzag"}).status_code == 400
+    assert _post("risk_based_guardrails", {**_BASE, "minChangePct": 0.9}).status_code == 400
+    assert _post("risk_based_guardrails", {**_BASE, "minChangePct": -0.01}).status_code == 400

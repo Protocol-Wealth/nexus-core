@@ -338,7 +338,7 @@ from nexus_core.engine.regime import RegimeEngine
 
 engine = RegimeEngine(market_data=build_market_provider(), macro_data=FredMacroData())
 result = engine.classify()
-print(result.to_dict())   # regime code, confidence, per-signal breakdown, rationale
+print(result.to_dict())  # regime code, confidence, per-signal breakdown, rationale
 ```
 
 See [`examples/`](examples) for more runnable snippets.
