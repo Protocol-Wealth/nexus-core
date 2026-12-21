@@ -79,7 +79,8 @@ from .performance import (
     performance_analysis,
     time_weighted_return,
 )
-from .rebalance import rebalance
+from .rebalance import rebalance, tax_aware_trim_preview
+from .tax_location import tax_location_scorecard
 from .regime_swr import regime_conditioned_swr
 from .result_schema import (
     education_funding_result_schema,
@@ -246,6 +247,8 @@ __all__ = [
     "solve_monotone",
     "state_code_for_year",
     "state_tax_notes",
+    "tax_aware_trim_preview",
     "tax_aware_withdrawal",
+    "tax_location_scorecard",
     "time_weighted_return",
 ]

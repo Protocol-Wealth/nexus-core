@@ -283,6 +283,17 @@ _PLANNING_TOOL_DESCRIPTIONS = {
         "self-financing trade list (with one-way turnover) for the blended "
         "portfolio. JSON request object in `body`."
     ),
+    "tax_location_scorecard": (
+        "Dammon-Spatt-Zhang (2004) tax-location scorecard: flags tax-inefficient "
+        "yield in taxable accounts and high-growth equity in traditional accounts, "
+        "keeping unknown buckets and unclassified assets explicit. JSON request "
+        "object in `body`."
+    ),
+    "tax_aware_trim_preview": (
+        "Read-only LTFO and IRA/Roth-first trim proposal (executes no orders): "
+        "flags 30-day wash-sale windows (IRC §1091) and marks missing taxable "
+        "cost basis explicitly without assuming $0. JSON request object in `body`."
+    ),
     "irmaa_headroom": (
         "IRMAA headroom: room before the next *projected* Medicare Part B+D "
         "income-surcharge cliff in a target premium year (the 2-year MAGI "
