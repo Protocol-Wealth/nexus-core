@@ -78,7 +78,9 @@ from ...engine.planning import (
     social_security_claiming,
     solve_integer_monotone,
     solve_monotone,
+    tax_aware_trim_preview,
     tax_aware_withdrawal,
+    tax_location_scorecard,
 )
 from ...engine.planning.case import (
     PlanningContract,
@@ -3604,6 +3606,39 @@ def sequence_conversions_tool(body: dict[str, Any]) -> dict[str, Any]:
     return payload
 
 
+def tax_location_scorecard_tool(body: dict[str, Any]) -> dict[str, Any]:
+    """``tax_location_scorecard`` — Dammon-Spatt-Zhang placement diagnostic."""
+    holdings = body.get("holdings")
+    if not isinstance(holdings, list):
+        raise PlanningInputError("holdings must be a non-empty list")
+    try:
+        return tax_location_scorecard(holdings=holdings)
+    except ValueError as exc:
+        raise PlanningInputError(str(exc)) from exc
+
+
+def tax_aware_trim_preview_tool(body: dict[str, Any]) -> dict[str, Any]:
+    """``tax_aware_trim_preview`` — read-only LTFO / IRA-first trim proposal."""
+    lots = body.get("lots")
+    if not isinstance(lots, list):
+        raise PlanningInputError("lots must be a non-empty list")
+    st_rate = body.get("shortTermTaxRate", 0.37)
+    lt_rate = body.get("longTermTaxRate", 0.20)
+    if isinstance(st_rate, bool) or not isinstance(st_rate, (int, float)):
+        raise PlanningInputError("shortTermTaxRate must be a number or omitted")
+    if isinstance(lt_rate, bool) or not isinstance(lt_rate, (int, float)):
+        raise PlanningInputError("longTermTaxRate must be a number or omitted")
+    try:
+        return tax_aware_trim_preview(
+            target_raise_usd=_as_number(body, "targetRaiseUsd"),
+            lots=lots,
+            short_term_tax_rate=float(st_rate),
+            long_term_tax_rate=float(lt_rate),
+        )
+    except ValueError as exc:
+        raise PlanningInputError(str(exc)) from exc
+
+
 def build_tool_handlers(
     *, market: MarketDataProvider, regime_engine: RegimeEngine
 ) -> dict[str, ToolHandler]:
@@ -3678,6 +3713,8 @@ def build_tool_handlers(
         "risk_metrics": risk_metrics_tool,
         "performance_analysis": performance_analysis_tool,
         "rebalance": rebalance_tool,
+        "tax_location_scorecard": tax_location_scorecard_tool,
+        "tax_aware_trim_preview": tax_aware_trim_preview_tool,
         "irmaa_headroom": irmaa_headroom_tool,
         "analyze_roth_conversion": analyze_roth_conversion_tool,
         "sequence_conversions": sequence_conversions_tool,
@@ -3711,6 +3748,8 @@ __all__ = [
     "sequence_of_returns_stress_tool",
     "household_social_security_benefits_tool",
     "social_security_claiming_tool",
+    "tax_aware_trim_preview_tool",
     "tax_aware_withdrawal_tool",
     "tax_bracket_headroom_tool",
+    "tax_location_scorecard_tool",
 ]

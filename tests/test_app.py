@@ -127,6 +127,8 @@ def test_mcp_guide_documents_planning_rest_integration() -> None:
         "risk_metrics",
         "performance_analysis",
         "rebalance",
+        "tax_location_scorecard",
+        "tax_aware_trim_preview",
         "irmaa_headroom",
         "analyze_roth_conversion",
         "sequence_conversions",

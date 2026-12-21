@@ -82,14 +82,40 @@ def risk_metrics(
         else 0.0
     )
 
-    # Maximum drawdown on the cumulative wealth curve (starts at 1.0).
+    # Maximum drawdown on the cumulative wealth curve (starts at 1.0), plus
+    # peak/trough indices and recovery duration in periods.
     wealth = 1.0
     peak = 1.0
+    peak_idx = -1
     max_drawdown = 0.0
-    for r in returns:
+    mdd_peak_idx = 0
+    mdd_trough_idx = 0
+    wealth_curve: list[float] = []
+    for idx, r in enumerate(returns):
         wealth *= 1.0 + r
-        peak = max(peak, wealth)
-        max_drawdown = min(max_drawdown, wealth / peak - 1.0)
+        wealth_curve.append(wealth)
+        if wealth >= peak:
+            peak = wealth
+            peak_idx = idx
+        dd = wealth / peak - 1.0
+        if dd < max_drawdown:
+            max_drawdown = dd
+            mdd_peak_idx = max(0, peak_idx)
+            mdd_trough_idx = idx
+
+    peak_level = wealth_curve[mdd_peak_idx] if max_drawdown < 0 else wealth_curve[0]
+    if peak_idx == -1 and max_drawdown < 0:
+        peak_level = 1.0
+    recovery_periods: int | None = None
+    recovered = max_drawdown == 0.0
+    if max_drawdown < 0:
+        for idx in range(mdd_trough_idx + 1, n):
+            if wealth_curve[idx] >= peak_level:
+                recovery_periods = idx - mdd_trough_idx
+                recovered = True
+                break
+    else:
+        recovery_periods = 0
 
     # Historical VaR / CVaR at the 5% tail, reported as positive loss fractions.
     ordered = sorted(returns)
@@ -104,6 +130,10 @@ def risk_metrics(
         "sharpe": round(sharpe, 4),
         "sortino": round(sortino, 4),
         "maxDrawdown": round(max_drawdown, 4),
+        "maxDrawdownPeakIndex": mdd_peak_idx,
+        "maxDrawdownTroughIndex": mdd_trough_idx,
+        "maxDrawdownRecoveryPeriods": recovery_periods,
+        "maxDrawdownRecovered": recovered,
         "valueAtRisk95": round(-var_return, 4),
         "conditionalVaR95": round(-cvar_return, 4),
     }

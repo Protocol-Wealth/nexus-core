@@ -293,6 +293,8 @@ npx @modelcontextprotocol/inspector nexus-core mcp</code></pre>
     <li><code>risk_metrics</code> — annualized return/volatility, Sharpe, Sortino, drawdown, VaR/CVaR</li>
     <li><code>performance_analysis</code> — TWR, MWR/XIRR, fee drag, and benchmark-relative return math</li>
     <li><code>rebalance</code> — target-vs-current drift and self-financing trade list</li>
+    <li><code>tax_location_scorecard</code> — Dammon-Spatt-Zhang tax-bucket placement scorecard</li>
+    <li><code>tax_aware_trim_preview</code> — read-only LTFO and IRA/Roth-first trim proposal (executes no orders)</li>
     <li><code>irmaa_headroom</code> — projected Medicare IRMAA headroom</li>
     <li><code>analyze_roth_conversion</code> — composite Roth conversion analysis under tax + IRMAA ceilings</li>
     <li><code>sequence_conversions</code> — multi-year Roth conversion sequencing</li>
