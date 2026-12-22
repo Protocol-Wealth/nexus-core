@@ -1,0 +1,2 @@
+# Configuration for overbuilt (https://github.com/rivendale/overbuilt)
+process_carrier_branches = ["steward/train/*"]
