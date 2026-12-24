@@ -196,6 +196,18 @@ def test_education_vehicle_rules_tool_happy_path() -> None:
     assert body["rules"][0]["source"] == body["source"]
 
 
+def test_education_vehicle_rules_for_a_later_year_name_the_year_used() -> None:
+    status, body = _call_gateway_tool("education_vehicle_rules", {"taxYear": 2027})
+
+    assert status == 200
+    assert body["taxYear"] == 2027
+    assert body["tableYear"] == 2026
+    assert {rule["taxYear"] for rule in body["rules"]} == {2026}
+
+    status, body = _call_gateway_tool("education_vehicle_rules", {"taxYear": 2025})
+    assert status == 400
+
+
 def test_education_result_schemas_expose_wire_shapes() -> None:
     funding_schema = education_funding_result_schema()
     rules_schema = education_vehicle_rules_result_schema()

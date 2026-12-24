@@ -12,7 +12,8 @@ from nexus_core.engine.planning import (
     tax_aware_withdrawal,
 )
 from nexus_core.engine.planning.income_model import stacked_ltcg_tax
-from nexus_core.engine.planning.tables import reference_bracket_table
+from nexus_core.engine.planning.state_tax import reference_state_tax_rule
+from nexus_core.engine.planning.tables import TableError, reference_bracket_table
 from nexus_core.engine.planning.tax import ltcg_tax, ordinary_tax
 
 _ACCOUNTS = [
@@ -126,6 +127,26 @@ def test_unregistered_tax_year_fails_closed() -> None:
             age=65,
             other_taxable_income=0,
         )
+
+
+def test_state_rules_for_a_later_year_use_the_newest_registered_year() -> None:
+    # Federal 2027 tables are registered and state rules stop at 2026. A 2027
+    # request with a state used to raise; it now runs and names both years.
+    r = tax_aware_withdrawal(
+        year=2027,
+        filing_status="single",
+        accounts=[{"type": "traditional", "balance": 100_000, "allocation": {"x": 1.0}}],
+        gross_need=10_000,
+        age=50,
+        other_taxable_income=0,
+        state="IL",
+    )
+    assert r["taxTableYear"] == 2027
+    assert r["stateTaxTableYear"] == 2026
+    assert r["stateTaxModeled"] is True
+
+    with pytest.raises(TableError, match="no reference state tax rules registered"):
+        reference_state_tax_rule("IL", 2025)
 
 
 def test_traditional_taxed_as_ordinary_income() -> None:

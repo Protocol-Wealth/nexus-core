@@ -34,7 +34,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .tables import reference_bracket_table
+from .tables import DEFAULT_TAX_YEAR, reference_bracket_table
 from .tax import FilingStatus, ordinary_tax
 
 
@@ -49,7 +49,7 @@ def roth_conversion(
     taxes_paid_from_conversion: bool = False,
     brackets: list[tuple[float, float]] | None = None,
     std_deduction: float | None = None,
-    year: int = 2026,
+    year: int = DEFAULT_TAX_YEAR,
 ) -> dict[str, Any]:
     """Compare converting ``conversion_amount`` to Roth now vs. leaving it pre-tax.
 

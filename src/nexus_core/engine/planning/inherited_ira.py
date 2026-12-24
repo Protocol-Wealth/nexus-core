@@ -20,7 +20,7 @@ from typing import Any, Literal
 
 from ...disclaimers import MC_DISCLAIMER
 from .bracket_headroom import bracket_headroom
-from .tables import reference_bracket_table
+from .tables import DEFAULT_TAX_YEAR, reference_bracket_table
 from .tax import FilingStatus, ordinary_tax
 
 BeneficiaryType = Literal[
@@ -313,7 +313,7 @@ def inherited_ira_analysis(
     inherited_balance: float,
     beneficiary_ordinary_income: float,
     filing_status: FilingStatus,
-    tax_year: int = 2026,
+    tax_year: int = DEFAULT_TAX_YEAR,
     years_remaining: int = 10,
     annual_return: float = 0.0,
     taxable_distribution_ratio: float = 1.0,

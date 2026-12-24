@@ -218,6 +218,7 @@ def test_state_tax_layers_pa_excludes_retirement_income() -> None:
 
     assert pa["years"][0]["stateCode"] == "PA"
     assert pa["years"][0]["stateTaxModeled"] is True
+    assert pa["years"][0]["stateTaxTableYear"] == 2026
     assert pa["years"][0]["stateTax"] == 0.0
     assert va["years"][0]["stateCode"] == "VA"
     assert va["years"][0]["stateTax"] > 0.0
@@ -516,7 +517,7 @@ def test_income_layering_schema_exposes_wire_shape() -> None:
     schema = income_layering_result_schema()
 
     assert schema["title"] == "IncomeLayeringResult"
-    assert schema["$id"].endswith("income-layering-result-0.1.3.json")
+    assert schema["$id"].endswith("income-layering-result-0.1.4.json")
     assert "years" in schema["properties"]
     assert "rollups" in schema["properties"]
     layer_props = schema["properties"]["years"]["items"]["properties"]["layers"]["items"][
@@ -525,6 +526,7 @@ def test_income_layering_schema_exposes_wire_shape() -> None:
     assert "source" in layer_props
     assert "stateTax" in schema["properties"]["years"]["items"]["properties"]
     assert "stateTaxTableSource" in schema["properties"]["years"]["items"]["properties"]
+    assert "stateTaxTableYear" in schema["properties"]["years"]["items"]["properties"]
     assert "taxableWithdrawalGainFraction" in schema["properties"]["assumptions"]["properties"]
     assert "taxTableSource" in schema["properties"]["assumptions"]["properties"]
     assert "residencyChange" in schema["properties"]["assumptions"]["properties"]

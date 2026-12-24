@@ -32,6 +32,9 @@ _FILING_STATUSES: tuple[FilingStatus, ...] = (
     "head_of_household",
 )
 
+#: The tax year every planning function uses when the caller names none.
+DEFAULT_TAX_YEAR = 2026
+
 #: Last tax year of the OBBBA deduction for seniors. IRS fact sheet "Tax
 #: deductions for working Americans and seniors": "Effective for 2025 through
 #: 2028".
@@ -737,21 +740,25 @@ _REFERENCE_EDUCATION_RULES_LAST_VERIFIED_BY_YEAR: dict[int, str] = {
 }
 
 
-def reference_education_vehicle_rules(tax_year: int = 2026) -> tuple[EducationVehicleRule, ...]:
+def reference_education_vehicle_rules(
+    tax_year: int = DEFAULT_TAX_YEAR,
+) -> tuple[EducationVehicleRule, ...]:
     """Reference 529 / Coverdell / UGMA-UTMA comparison rules.
 
     Source basis checked on 2026-07-07: IRS Topic 310 and Publication 970 for
     Coverdell ESA limits/phaseouts; IRS gift-tax FAQ for the 2026 annual
     gift-tax exclusion. The 529 five-year figure is annual exclusion × 5; review
     Form 709 handling and state-specific limits before using in advice.
+
+    A year with no registered rules gets the newest rules registered before it,
+    and each returned rule's ``tax_year`` says which year that is.
     """
 
-    if tax_year not in _REFERENCE_EDUCATION_RULES_VERSION_BY_YEAR:
-        available = ", ".join(str(y) for y in sorted(_REFERENCE_EDUCATION_RULES_VERSION_BY_YEAR))
-        raise TableError(
-            f"no reference education vehicle rules registered for tax year {tax_year}; "
-            f"available years: {available}"
-        )
+    tax_year = _registered_year(
+        tax_year,
+        _REFERENCE_EDUCATION_RULES_VERSION_BY_YEAR,
+        f"no reference education vehicle rules registered for tax year {tax_year}",
+    )
     version = _REFERENCE_EDUCATION_RULES_VERSION_BY_YEAR[tax_year]
     source = _REFERENCE_EDUCATION_RULES_SOURCE_BY_YEAR[tax_year]
     last_verified = _REFERENCE_EDUCATION_RULES_LAST_VERIFIED_BY_YEAR[tax_year]
@@ -831,7 +838,7 @@ def reference_education_vehicle_rules(tax_year: int = 2026) -> tuple[EducationVe
     )
 
 
-def reference_bracket_table(year: int = 2026) -> BracketTable:
+def reference_bracket_table(year: int = DEFAULT_TAX_YEAR) -> BracketTable:
     """An illustrative current-basis :class:`BracketTable`. Verify before real use."""
     return _REFERENCE_PROVIDER.bracket_table(year)
 
@@ -1081,6 +1088,7 @@ __all__ = [
     "AcaCliffMode",
     "AcaSituation",
     "BracketTable",
+    "DEFAULT_TAX_YEAR",
     "EducationVehicleRule",
     "FilingStatus",
     "IrmaaTable",

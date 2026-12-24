@@ -11,8 +11,9 @@ The tax model is a **documented simplification for planning illustration, not ta
 advice**: US federal only, progressive ordinary brackets + standard deduction
 (traditional withdrawals + other ordinary income), long-term capital gains at
 0/15/20% on an assumed gain fraction of taxable-account draws, and zero tax on
-roth. Bracket figures are an illustrative 2025/2026 basis — verify against
-current IRS tables for real use. Pure + deterministic; no I/O.
+roth. Bracket figures come from the illustrative reference tables in
+``tables.py``; verify against current IRS tables for real use. Pure +
+deterministic; no I/O.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ from .state_tax import (
     state_code_for_year,
     state_tax_notes,
 )
-from .tables import FilingStatus, TableError, reference_bracket_table
+from .tables import DEFAULT_TAX_YEAR, FilingStatus, TableError, reference_bracket_table
 
 AccountType = Literal["taxable", "traditional", "roth"]
 
@@ -187,13 +188,13 @@ def rmd_factor(age: int) -> float:
 
 
 def ordinary_brackets(
-    filing_status: FilingStatus, *, year: int = 2026
+    filing_status: FilingStatus, *, year: int = DEFAULT_TAX_YEAR
 ) -> list[tuple[float, float]]:
     """Progressive ordinary brackets ``(upper_bound, rate)`` in taxable-income space."""
     return reference_bracket_table(year).brackets_for(filing_status)
 
 
-def standard_deduction(filing_status: FilingStatus, *, year: int = 2026) -> float:
+def standard_deduction(filing_status: FilingStatus, *, year: int = DEFAULT_TAX_YEAR) -> float:
     """Standard deduction for ``filing_status`` (illustrative current basis)."""
     return reference_bracket_table(year).standard_deduction[filing_status]
 
@@ -204,7 +205,7 @@ def ordinary_tax(
     *,
     brackets: list[tuple[float, float]] | None = None,
     std_deduction: float | None = None,
-    year: int = 2026,
+    year: int = DEFAULT_TAX_YEAR,
 ) -> float:
     """Progressive federal ordinary tax after the standard deduction.
 
@@ -263,7 +264,7 @@ def ltcg_tax(
     ordinary_income: float,
     filing_status: FilingStatus,
     *,
-    year: int = 2026,
+    year: int = DEFAULT_TAX_YEAR,
 ) -> float:
     """Long-term capital-gain tax using the shared planning bracket table."""
     return _ltcg_tax(gains, ordinary_income, filing_status, year=year)
@@ -284,9 +285,10 @@ def tax_aware_withdrawal(
 ) -> dict[str, Any]:
     """Return the tax-aware withdrawal plan. Raises ``ValueError`` on bad input.
 
-    ``year`` selects the bracket basis (a single illustrative 2025/2026 table is
-    used for all years here). Ordering: RMD from traditional first, then
-    taxable → traditional → roth.
+    ``year`` selects the reference tables. A year with none registered gets the
+    newest registered before it: ``taxTableYear`` (and ``stateTaxTableYear`` when
+    a state is given) report the year used. Ordering: RMD from traditional
+    first, then taxable → traditional → roth.
     """
     if filing_status not in _FILING_STATUSES:
         raise ValueError(f"filingStatus must be one of {', '.join(_FILING_STATUSES)}")
@@ -362,6 +364,7 @@ def tax_aware_withdrawal(
                 "stateCode": state_code,
                 "stateTaxModeled": False,
                 "stateTax": 0.0,
+                "stateTaxTableYear": None,
                 "stateTaxTableVersion": None,
                 "stateTaxTableSource": None,
                 "stateTaxTableLastVerified": None,
@@ -391,6 +394,7 @@ def tax_aware_withdrawal(
                 "stateCode": state_code,
                 "stateTaxModeled": True,
                 "stateTax": round(state_total, 2),
+                "stateTaxTableYear": state_rule.tax_year,
                 "stateTaxTableVersion": state_rule.table_version,
                 "stateTaxTableSource": state_rule.source,
                 "stateTaxTableLastVerified": state_rule.last_verified,

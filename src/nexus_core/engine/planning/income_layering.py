@@ -34,7 +34,7 @@ from .state_tax import (
     state_code_for_year,
     state_tax_notes,
 )
-from .tables import reference_bracket_table
+from .tables import DEFAULT_TAX_YEAR, reference_bracket_table
 from .tax import (
     RMD_START_AGE_POLICY_VERSION,
     TAXABLE_WITHDRAWAL_GAIN_FRACTION,
@@ -654,7 +654,7 @@ def income_layering(
     wage_growth_rate: float = 0.03,
     spending_inflation_rate: float = 0.025,
     filing_status: FilingStatus = "married_joint",
-    tax_year: int = 2026,
+    tax_year: int = DEFAULT_TAX_YEAR,
     base_year: int | None = None,
     social_security: SocialSecurityIncome | None = None,
     income_streams: tuple[IncomeStream, ...] = (),
@@ -958,6 +958,7 @@ def income_layering(
             row["stateTaxModeled"] = state_rule is not None
             row["federalTax"] = round(year_federal_tax, 2)
             row["stateTax"] = round(year_state_tax, 2)
+            row["stateTaxTableYear"] = None if state_rule is None else state_rule.tax_year
             row["stateTaxTableVersion"] = state_table_version
             row["stateTaxTableSource"] = state_table_source
             row["stateTaxTableLastVerified"] = state_table_last_verified
