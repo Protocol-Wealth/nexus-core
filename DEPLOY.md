@@ -343,6 +343,11 @@ they are on the service. A failed smoke check leaves the current revision
 serving. Moving traffic to 100% also clears any manual traffic split. A manual
 run (`workflow_dispatch` with the confirm box) redeploys the head of `main`.
 
+When the repository variable `NEXUS_INTERNAL_SERVICE` is set, the workflow then
+updates a second, private Cloud Run service to the same image (internal
+ingress, `NEXUS_ACCESS_MODE=iam`) and fails the deploy if that service does not
+end up on it. When the variable is unset the step is skipped.
+
 The `gcloud run deploy nexus-core --source .` command from step 3 is for
 emergencies only. The next merge to `main` replaces whatever it deployed.
 

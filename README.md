@@ -64,6 +64,13 @@ heavy), `onchain` (web3), `planning` (adds nothing beyond core), `dev`, and
 libraries that no module imports yet; [docs/attribution.md](docs/attribution.md)
 says which.
 
+PyPI 1.0.3 is the 2026-10-29 release. Changes listed under Unreleased in
+[CHANGELOG.md](CHANGELOG.md) are on `main` only; to install them:
+
+```bash
+pip install "pw-nexus-core[serve] @ git+https://github.com/Protocol-Wealth/nexus-core.git@main"
+```
+
 To install a tagged release from source:
 
 ```bash
@@ -314,7 +321,7 @@ service runs without any of them, with reduced data coverage.
 | `THEGRAPH_API_KEY` | Enables `/api/lp` (The Graph) |
 | `NEXUS_SEC_USER_AGENT` | The `User-Agent` sent to SEC EDGAR. Set it to your own contact string; the default names Protocol Wealth |
 | `DATABASE_URL` | Persistence, `/api/benchmarks/history` and `/api/regime/history` (`503` when unset) |
-| `UPSTASH_REDIS_REST_URL` · `UPSTASH_REDIS_REST_TOKEN` | Optional shared cache; without them the service runs cache-free |
+| `UPSTASH_REDIS_REST_URL` · `UPSTASH_REDIS_REST_TOKEN` | Read only by the `UpstashCache` helper in `src/nexus_core/data/cache.py`, which the service does not use yet |
 | `MCP_OAUTH_SIGNING_KEY` | Enables stateless OAuth for remote MCP clients; omit it to leave `/mcp` open |
 | `NEXUS_MCP_CLIENT_SECRETS` | Comma-separated secrets (or `sha256:<hex>` digests) for the OAuth `client_credentials` grant; unset turns that grant off |
 | `NEXUS_PUBLIC_MCP_PROFILE` | `full` (default) or `demo`; `demo` limits `/mcp` to closed-world calculation tools |
@@ -372,5 +379,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Related
 
-- [PWOS Core](https://github.com/Protocol-Wealth/pwos-core): the shared contract packages this service's schemas are mirrored in
+- [PWOS Core](https://github.com/Protocol-Wealth/pwos-core): a sibling open-source repository from Protocol Wealth
 - [Protocol Wealth](https://protocolwealthllc.com)
