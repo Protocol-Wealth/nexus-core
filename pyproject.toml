@@ -56,12 +56,12 @@ dependencies = [
     # imports it directly. MIT (PyJWT), Apache-2.0/BSD (cryptography).
     "pyjwt[crypto]>=2.10",
     # [dev,serve] (what CI installs) resolves pandas 3.x, the current release.
-    # [all] cannot take pandas 3: alphalens-reloaded 0.4.6 and
-    # pyfolio-reloaded >=0.9.9 both require pandas<3, so a full install
-    # resolves 2.3.3, the newest 2.x. The floor stays >=2.2 and the cap stays
-    # <4 so CI can keep pandas 3 while [all] stays installable. Raising the
-    # floor to >=3 makes [all] unsatisfiable. #287 widened an earlier <3 cap
-    # to <4; that did not add pandas-3 support to the backtest extra.
+    # [all] cannot take pandas 3: sec-parser 0.58.1 (the edgar extra) requires
+    # pandas<3, so a full install resolves 2.3.3, the newest 2.x (uv pip
+    # compile, 2026-12-24). The floor stays >=2.2 and the cap stays <4 so CI
+    # can keep pandas 3 while [all] stays installable. Raising the floor to >=3
+    # makes [all] unsatisfiable. #287 widened an earlier <3 cap to <4; that did
+    # not add pandas-3 support to the edgar extra.
     "pandas>=2.2,<4.0",
     "numpy>=2.5.1",
     "scipy>=1.18.0",
@@ -75,13 +75,6 @@ optimization = [
     "PyPortfolioOpt>=1.6.0",   # MIT
     "Riskfolio-Lib>=7.3.0",    # BSD-3
     "skfolio>=0.20.1",          # BSD-3
-]
-
-# Risk analytics
-risk = [
-    "empyrical-reloaded>=0.5.12",  # Apache 2.0
-    "pyfolio-reloaded>=0.9.9",     # Apache 2.0
-    "ffn>=1.1.5",                  # MIT
 ]
 
 # Derivatives pricing
@@ -124,17 +117,6 @@ ai = [
     "torch>=2.13.0",                # BSD-3
 ]
 
-# Backtesting
-backtest = [
-    "zipline-reloaded>=3.1.1",     # Apache 2.0
-    "alphalens-reloaded>=0.4.6",   # Apache 2.0
-]
-
-# Compliance (OFAC screening, XBRL)
-compliance = [
-    "httpx>=0.28.1",               # Moov Watchman runs as separate service
-]
-
 # Onchain / DeFi
 # The onchain data layer (data/onchain/*) reads via HTTP providers (DeBank /
 # Tatum / TheGraph / Jupiter / DeFiLlama / etc.), not direct RPC — so web3 is
@@ -165,7 +147,7 @@ dev = [
 
 # All capabilities (excluding dev)
 all = [
-    "pw-nexus-core[optimization,risk,pricing,edgar,market,mcp,ai,backtest,compliance,onchain,planning]",
+    "pw-nexus-core[optimization,pricing,edgar,market,mcp,ai,onchain,planning]",
 ]
 
 [project.urls]
