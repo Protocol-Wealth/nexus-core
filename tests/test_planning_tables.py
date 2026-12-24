@@ -193,9 +193,11 @@ def test_reference_state_rates_rechecked_against_state_revenue_pages() -> None:
     # The page and sentence relied on sit beside each rate in tables.py.
     nc = reference_state_rule("NC")
     ms = reference_state_rule("MS")
+    oh = reference_state_rule("OH")
     assert nc is not None and nc.rate == 0.0399
     assert ms is not None and ms.rate == 0.04
-    for rule in (nc, ms):
+    assert oh is not None and oh.rate == 0.0275
+    for rule in (nc, ms, oh):
         assert rule.last_verified == "2026-12-24"
         assert rule.table_version.endswith("-v2")
 

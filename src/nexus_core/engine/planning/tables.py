@@ -974,7 +974,13 @@ _REFERENCE_STATE_RATES: dict[str, float] = {
     "NC": 0.0399,
     "NJ": 0.05525,
     "NY": 0.0685,
-    "OH": 0.035,
+    # Ohio Department of Taxation, draft 2026 IT 1040 instructions ("accurate as
+    # of November 10, 2026"; a draft until the final booklet is published)
+    # (https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/DRAFTS/2026/it1040-booklet-draft.pdf):
+    # "For 2026, Ohio's tax rate applied to taxable nonbusiness income over
+    # $26,050 is 2.75%." Ohio Revised Code 5747.02(A)(3)(c) agrees. The flat
+    # proxy here ignores the band below $26,050.
+    "OH": 0.0275,
     "VA": 0.0575,
 }
 _REFERENCE_RETIREMENT_EXEMPT_STATES: dict[str, tuple[float, int]] = {
@@ -993,6 +999,7 @@ _REFERENCE_RETIREMENT_EXEMPT_STATES: dict[str, tuple[float, int]] = {
 _REFERENCE_STATE_RULE_RECHECKED: dict[str, str] = {
     "MS": "2026-12-24",
     "NC": "2026-12-24",
+    "OH": "2026-12-24",
 }
 
 
