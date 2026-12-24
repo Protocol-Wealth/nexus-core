@@ -3,9 +3,9 @@
 """MCP setup guide page for the nexus-core public deployment.
 
 A single self-contained HTML document (no template engine, no static assets)
-that explains how to connect an MCP client to the nexus-core server — either
-the hosted endpoint at ``nexusmcp.site/mcp`` or a local ``nexus-core mcp``
-process. Linked from the landing page.
+that explains how to connect an MCP client to a nexus-core server the reader
+runs: the HTTP endpoint of ``nexus-core serve`` or a local ``nexus-core mcp``
+stdio process. Linked from the landing page.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from .. import __version__
 from ..disclaimers import FULL as _FULL_DISCLAIMER
 
 _REPO_URL = "https://github.com/Protocol-Wealth/nexus-core"
-_MCP_URL = "https://nexusmcp.site/mcp/"
+_MCP_URL = "http://127.0.0.1:8080/mcp/"
 
 _PAGE = """\
 <!DOCTYPE html>
@@ -81,27 +81,19 @@ _PAGE = """\
   <h1>Connect to the MCP server</h1>
   <p class="lede">
     Nexus Core speaks the <a href="https://modelcontextprotocol.io" style="color:#c7d2fe">Model
-    Context Protocol</a>, so any MCP-compatible AI client can call its
-    public demo tools. Remote clients may complete transparent OAuth with no
-    login. You can use the hosted server or run your own.
+    Context Protocol</a>, so an MCP-compatible client can call its tools.
+    This guide covers a server you run yourself, over HTTP or over stdio.
   </p>
 
-  <h2>Option A — Use the hosted server (no install)</h2>
+  <h2>Option A: connect over HTTP to a server you run</h2>
   <p>
-    The server is live at <code>{mcp_url}</code> (MCP over HTTP / Streamable
-    HTTP). Clients that support remote MCP servers can add that URL directly.
-  </p>
-  <h3>Claude.ai (web &amp; desktop app)</h3>
-  <p>
-    Settings &rarr; Connectors &rarr; <em>Add custom connector</em>, paste the URL above,
-    and add it. Claude completes a <strong>transparent authorization automatically</strong> —
-    there is no account or login (nexus-core is public); you may briefly see an authorize
-    step that approves itself. No OAuth Client ID needs to be entered.
+    Install the package (see Option B) and start <code>nexus-core serve</code>.
+    Its MCP endpoint is <code>{mcp_url}</code> (MCP over HTTP / Streamable
+    HTTP). Clients that support MCP servers over HTTP can add that URL directly.
   </p>
   <h3>Claude Code</h3>
   <p>
-    Claude Code speaks remote MCP over HTTP. Add the hosted server with one
-    command:
+    Claude Code speaks MCP over HTTP. Add the server with one command:
   </p>
   <pre><code>claude mcp add --transport http nexus-core {mcp_url}</code></pre>
   <p>
@@ -120,52 +112,25 @@ _PAGE = """\
     Run <code>/mcp</code> inside Claude Code to confirm the connection and see the
     tool list.
   </p>
-  <h3>Claude Desktop</h3>
-  <p>
-    Claude Desktop connects to local processes, so bridge to the hosted URL with
-    <code>mcp-remote</code>. Add this to your
-    <code>claude_desktop_config.json</code> (Settings → Developer → Edit Config):
-  </p>
-  <pre><code>{{
-  "mcpServers": {{
-    "nexus-core": {{
-      "command": "npx",
-      "args": ["-y", "mcp-remote", "{mcp_url}"]
-    }}
-  }}
-}}</code></pre>
-  <p>
-    Config file location — macOS:
-    <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>;
-    Windows: <code>%APPDATA%\\Claude\\claude_desktop_config.json</code>. Restart
-    Claude Desktop, then look for the nexus-core tools in the tools menu.
-  </p>
   <h3>Other clients (Cursor, Cline, custom)</h3>
   <p>
-    Most clients that support remote MCP servers accept the URL directly — point
-    them at <code>{mcp_url}</code> with the HTTP / Streamable-HTTP transport.
-    Any MCP-compatible AI client (Claude, GPT, Gemini), or an agent platform
-    such as SmythOS, can register this read-only endpoint the same way — no
-    account or API key.
+    Most clients that support MCP servers over HTTP accept the URL directly:
+    point them at <code>{mcp_url}</code> with the HTTP / Streamable-HTTP
+    transport. Claude Desktop connects to local processes; use Option B.
   </p>
-  <div class="note">
-    <strong>Tools not showing up?</strong> Fully quit and reopen Claude Desktop
-    (not just close the window). <code>mcp-remote</code> needs Node 18+ (check
-    <code>node -v</code>); if <code>npx</code> errors, run
-    <code>npx -y mcp-remote@latest {mcp_url}</code> once in a terminal to
-    pre-cache it. For the claude.ai web connector, if it won't attach, remove and
-    re-add it — the authorize step approves itself and needs no Client ID.
-  </div>
 
-  <h2>Option B — Run it locally (stdio)</h2>
-  <p>Install from source (Python 3.12+), then run the stdio server:</p>
+  <h2>Option B: run it locally (stdio)</h2>
+  <p>Install from PyPI (Python 3.12+), then run the stdio server:</p>
   <pre><code>pip install "pw-nexus-core[mcp]=={version}"
 
 # optional: a free FRED API key sharpens the macro signals
 export FRED_API_KEY=your_key
 
 nexus-core mcp        # MCP server over stdio</code></pre>
-  <p>Point Claude Desktop at the local command:</p>
+  <p>
+    Point Claude Desktop at the local command in your
+    <code>claude_desktop_config.json</code> (Settings → Developer → Edit Config):
+  </p>
   <pre><code>{{
   "mcpServers": {{
     "nexus-core": {{
@@ -174,10 +139,20 @@ nexus-core mcp        # MCP server over stdio</code></pre>
     }}
   }}
 }}</code></pre>
+  <p>
+    Config file location on macOS:
+    <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>;
+    Windows: <code>%APPDATA%\\Claude\\claude_desktop_config.json</code>. Restart
+    Claude Desktop, then look for the nexus-core tools in the tools menu.
+  </p>
   <div class="note">
-    The local stdio server defaults to the <strong>full profile</strong>. The
-    hosted <code>/mcp</code> endpoint currently uses the closed-world demo
-    profile, so its tool list is intentionally smaller. Call
+    <strong>Tools not showing up?</strong> Fully quit and reopen Claude Desktop
+    (not just close the window).
+  </div>
+  <div class="note">
+    The local stdio server defaults to the <strong>full profile</strong>. A
+    server started with <code>NEXUS_PUBLIC_MCP_PROFILE=demo</code> registers
+    only the closed-world demo tools, so its tool list is smaller. Call
     <code>tools/list</code> after connecting; external integrations that need a
     key (e.g. FRED for macro precision) degrade gracefully when the key is absent.
   </div>
@@ -186,41 +161,42 @@ nexus-core mcp        # MCP server over stdio</code></pre>
   <table>
     <tr><th>Area</th><th>Tools</th></tr>
     <tr><td>Regime</td><td>current macro regime classification + raw signal readings</td></tr>
-    <tr><td>Scoring</td><td>8-check EMF asset score on SEC EDGAR fundamentals</td></tr>
+    <tr><td>Scoring</td><td>eight-check durability score on SEC EDGAR fundamentals</td></tr>
     <tr><td>Market</td><td>quotes &amp; OHLCV history (stocks, ETFs, indices, crypto)</td></tr>
     <tr><td>Economic</td><td>FRED economic series</td></tr>
     <tr><td>Options</td><td>Black-Scholes price + Greeks; covered-call / cash-secured-put / collar overlays</td></tr>
     <tr><td>Crypto options</td><td>Deribit instruments + IV/Greeks (BTC, ETH, SOL, XRP, TRX, AVAX)</td></tr>
     <tr><td>DeFi</td><td>DefiLlama TVL by protocol and chain</td></tr>
-    <tr><td>Planning</td><td>36 PII-free tools: Monte Carlo, goal funding, deterministic cash flow, healthcare/LTC stress, education, income layering, inherited IRA analysis, risk profile scoring, allocation optimization, performance math, Roth/IRMAA, report assembly</td></tr>
+    <tr><td>Planning</td><td>PII-free tools: Monte Carlo, goal funding, deterministic cash flow, healthcare/LTC stress, education, income layering, inherited IRA analysis, risk profile scoring, allocation optimization, performance math, Roth/IRMAA, report assembly</td></tr>
     <tr><td>Accounting</td><td>four de-identified tools: historical pricing, public-chain event decoding, account-scoped FIFO cost basis, and realized-PnL reporting</td></tr>
   </table>
   <p>
-    Everything is read-only, public, and educational — no side effects, no
-    advice. The exact, always-current tool list is what your client shows after
-    connecting (or call <code>tools/list</code>).
+    Every tool is read-only and educational: no side effects, no advice. The
+    exact tool list is what your client shows after connecting (or call
+    <code>tools/list</code>).
   </p>
 
   <h2>Try it — example prompts</h2>
   <p>
-    Once connected, just ask in plain language; the client picks the tool and
-    fills the arguments. A few prompts that exercise the regime engine and the
-    planning tools end to end:
+    These prompts need the full profile (a server you run yourself). Once
+    connected, ask in plain language; the client picks the tool and fills the
+    arguments. A few prompts that exercise the regime engine and the planning
+    tools end to end:
   </p>
   <ul>
     <li>&ldquo;What macro regime are we in right now, and which signals are driving it?&rdquo;</li>
-    <li>&ldquo;Score AAPL on the EMF durability framework and explain each of the eight checks.&rdquo;</li>
+    <li>&ldquo;Score AAPL on the eight durability checks and explain each one.&rdquo;</li>
     <li>&ldquo;Run a Monte Carlo decumulation: age 62, retiring at 65, $1.2M traditional + $300k Roth,
       60/40 then 80/20, $120k annual spend at 2.5% COLA, Social Security $42k from 67. Use the
-      EMF-regime return model and report the probability of success.&rdquo;</li>
+      regime-aware return model and report the probability of success.&rdquo;</li>
     <li>&ldquo;Pull the current capital-market assumptions, then re-run that plan with those real
       assumptions and compare the success probability.&rdquo;</li>
     <li>&ldquo;Build a tax-aware, RMD-first withdrawal plan for a $120k need at age 73 across those
       accounts.&rdquo;</li>
-    <li>&ldquo;Given the current macro regime, which covered-call strike should I write on 5 BTC
-      over the next 45 days? Show the regime tilt and the coin yield.&rdquo;</li>
+    <li>&ldquo;Illustrate a covered call on 5 BTC at a strike 15% above spot, 45 days out, and
+      show how the regime tilt changes the illustration.&rdquo;</li>
     <li>&ldquo;Rank the live BTC OTM calls by annualized covered-call yield, and show the IV term
-      structure so I can see which expiry pays richest.&rdquo;</li>
+      structure across expiries.&rdquo;</li>
     <li>&ldquo;Illustrate a protective collar on 5 ETH with a 20%-OTM put floor and a 25%-OTM call
       cap, and stress the book for a &plusmn;30% spot move.&rdquo;</li>
   </ul>
@@ -233,18 +209,19 @@ nexus-core mcp        # MCP server over stdio</code></pre>
 
   <h2>Verify the connection</h2>
   <p>Inspect the server interactively with the official MCP Inspector:</p>
-  <pre><code># hosted
+  <pre><code># over HTTP (a running nexus-core serve)
 npx @modelcontextprotocol/inspector {mcp_url}
 
-# local
+# over stdio
 npx @modelcontextprotocol/inspector nexus-core mcp</code></pre>
 
   <h2>Calling the planning tools over REST</h2>
   <p>
-    A browser-based planning client can call nexus-core's planning engine
-    directly over HTTP — no SDK. These are plain REST endpoints (distinct from the MCP transport
-    above). Production callers can send a Nexus service API key through the
-    REST/JSON boundary when restricted mode is enabled.
+    A server-side client can call the planning engine over plain HTTP, with no
+    SDK. These are REST endpoints, distinct from the MCP transport above. When
+    the server runs in restricted mode they require a service API key, so
+    browser applications should call their own server and keep the key off the
+    browser.
   </p>
   <h3>The handshake</h3>
   <p>
@@ -252,7 +229,7 @@ npx @modelcontextprotocol/inspector nexus-core mcp</code></pre>
     the available tool ids, so the client can confirm compatibility before
     sending any work:
   </p>
-  <pre><code>GET https://nexusmcp.site/api/planning/tools
+  <pre><code>GET http://127.0.0.1:8080/api/planning/tools
 &rarr; {{ "contractVersion": "0.1.0", "tools": [ ... ] }}</code></pre>
   <p>
     The wire contract is <code>contractVersion 0.1.0</code> — every successful
@@ -294,11 +271,11 @@ npx @modelcontextprotocol/inspector nexus-core mcp</code></pre>
     <li><code>performance_analysis</code> — TWR, MWR/XIRR, fee drag, and benchmark-relative return math</li>
     <li><code>rebalance</code> — target-vs-current drift and self-financing trade list</li>
     <li><code>tax_location_scorecard</code> — Dammon-Spatt-Zhang tax-bucket placement scorecard</li>
-    <li><code>tax_aware_trim_preview</code> — read-only LTFO and IRA/Roth-first trim proposal (executes no orders)</li>
+    <li><code>tax_aware_trim_preview</code> — read-only trim proposal: IRA/Roth lots first, then taxable lots by lowest estimated tax per dollar raised (executes no orders)</li>
     <li><code>irmaa_headroom</code> — projected Medicare IRMAA headroom</li>
     <li><code>analyze_roth_conversion</code> — composite Roth conversion analysis under tax + IRMAA ceilings</li>
     <li><code>sequence_conversions</code> — multi-year Roth conversion sequencing</li>
-    <li><code>build_planning_report</code> — ordered, render-ready envelope from de-identified planning outputs; optional PW Wealth Roadmap preset</li>
+    <li><code>build_planning_report</code> — ordered, render-ready envelope from de-identified planning outputs; optional <code>wealth_roadmap</code> preset (a structured report titled PW Wealth Roadmap)</li>
   </ul>
   <div class="note">
     <code>monte_carlo_decumulation</code> takes an optional <code>retirementAge</code>:
@@ -310,7 +287,7 @@ npx @modelcontextprotocol/inspector nexus-core mcp</code></pre>
     the base spend for an age range, and <code>one_time</code> adds a single
     lump expense. Optional <code>guardrails</code> enables Guyton-Klinger
     dynamic withdrawals. Optional <code>ltcShock</code> models a healthcare-cost
-    stress and reports a same-seed with/without-shock impact; S12 v1 does not
+    stress and reports a same-seed with/without-shock impact; this version does not
     combine <code>ltcShock</code> with <code>guardrails</code>, so run those as
     separate scenarios. Inputs are de-identified — the engine is PII-free and
     works on age, never date of birth. Monte Carlo and scenario outputs are
@@ -327,7 +304,7 @@ npx @modelcontextprotocol/inspector nexus-core mcp</code></pre>
     <code>conditionalShortfall</code>, <code>firstDecadeReturnVsOutcome</code>
     deciles, and a <code>regimePathSummary</code> for the regime-aware models:
   </p>
-  <pre><code>curl -s {mcp_url}tools/monte_carlo_decumulation \\
+  <pre><code>curl -s http://127.0.0.1:8080/api/planning/tools/monte_carlo_decumulation \\
   -H 'content-type: application/json' \\
   -d '{{
     "contractVersion": "0.1.0",

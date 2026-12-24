@@ -20,7 +20,7 @@ Variants:
 - :data:`FULL` — the comprehensive text for web pages, the OpenAPI description,
   docs, and ``llms.txt``.
 - :data:`SAFEGUARDS` — a short statement of the risk mitigations the service
-  applies (read-only, non-custodial, PII-free, no autonomous decisions).
+  applies (read-only, PII-free, no autonomous decisions).
 """
 
 from __future__ import annotations
@@ -60,10 +60,10 @@ TAX_AWARENESS = (
 #: Short statement of the risk mitigations the service applies. Surfaced on the
 #: web pages and in agent-facing docs so the safeguards are discoverable.
 SAFEGUARDS = (
-    "Safeguards: this service is read-only and non-custodial — it never holds "
-    "funds or private keys, executes no trades, and makes no autonomous "
-    "investment decisions. It stores no personal data; planning inputs are "
-    "de-identified (age, never date of birth) and identity fields are rejected. "
+    "Safeguards: this service is read-only. It executes no trades and makes no "
+    "autonomous investment decisions. It stores no personal data; planning inputs "
+    "are de-identified (age, never date of birth) and a fixed list of identity "
+    "field names (for example name, ssn, email, dateOfBirth) is rejected. "
     "Any AI-generated narrative is informational only and is not reviewed advice."
 )
 

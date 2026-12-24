@@ -2583,7 +2583,7 @@ def _prepare_monte_carlo(
     guardrails = _parse_guardrails(body, spend_cola=float(spend_cola))
     if guardrails is not None and ltc_shock is not None:
         raise PlanningInputError(
-            "ltcShock and guardrails are not combined in S12 v1; run the LTC stress "
+            "ltcShock and guardrails are not combined in this version; run the LTC stress "
             "and Guyton-Klinger guardrail analysis as separate scenarios"
         )
 

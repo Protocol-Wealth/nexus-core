@@ -84,7 +84,8 @@ def test_mcp_guide_page_served() -> None:
 
 def test_mcp_guide_connection_details() -> None:
     html = render_mcp_guide()
-    assert "nexusmcp.site/mcp" in html  # hosted endpoint
+    assert "http://127.0.0.1:8080/mcp/" in html  # endpoint of a server the reader runs
+    assert "nexusmcp.site" not in html  # the guide no longer sends readers to the demo
     assert "nexus-core mcp" in html  # local stdio command
     assert "claude_desktop_config" in html  # Claude Desktop setup
     assert "not investment, tax, legal, or financial advice" in html.lower()
@@ -186,7 +187,8 @@ def test_landing_has_curl_quickstart() -> None:
     html = render_landing(mcp_enabled=True)
     assert "Try it" in html
     assert "curl" in html
-    assert "Authorization: Bearer $NEXUS_SERVICE_API_KEY" in html
+    assert "curl http://127.0.0.1:8080/api/regime" in html  # a server the reader runs
+    assert "nexusmcp.site" not in html
     assert "/api/planning/tools/glide_path" in html
 
 

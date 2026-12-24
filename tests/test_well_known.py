@@ -38,7 +38,8 @@ def test_llms_txt_served() -> None:
     assert r.headers["content-type"].startswith("text/markdown")
     body = r.text
     assert "# Nexus Core" in body
-    assert "nexusmcp.site/mcp" in body
+    assert "`/mcp` endpoint" in body
+    assert "nexusmcp.site" not in body  # paths are relative to the serving host
     assert "not investment, tax, legal, or financial advice" in body.lower()
     assert "BTC-USD" in body  # symbology trap documented
     assert "analyze_goals" in body

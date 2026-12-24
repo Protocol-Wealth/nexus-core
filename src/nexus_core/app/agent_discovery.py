@@ -43,8 +43,7 @@ _SERVER_DESCRIPTION = (
 _POLICY = {
     "posture": _TERSE,
     "data": (
-        "Public endpoint; read-only and non-custodial. Accepts de-identified inputs "
-        "only and holds no client nonpublic information."
+        "Read-only. Accepts de-identified inputs only and holds no client nonpublic information."
     ),
     "terms": "https://protocolwealthllc.com/disclosures",
 }

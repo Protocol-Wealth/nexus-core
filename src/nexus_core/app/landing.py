@@ -64,7 +64,7 @@ _PAGE = """\
   <p class="eyebrow">Protocol Wealth · Open Source</p>
   <h1>Nexus Core</h1>
   <p class="lede">
-    A regime-adaptive financial analysis engine, exposed as a public API and as
+    A regime-adaptive financial analysis engine, exposed as a read-only API and as
     Model Context Protocol (MCP) tools. Market data, macro signals, options,
     DeFi analytics, and PII-free planning and onchain accounting math. Native
     MCP can run as a public demo endpoint; production REST/JSON calculation
@@ -103,16 +103,13 @@ _PAGE = """\
   </ul>
 
   <h2>Try it</h2>
-  <pre style="background:#111830;border:1px solid #1f2a48;border-radius:10px;padding:1rem 1.15rem;overflow-x:auto;font-size:.85rem;color:#d6def5;white-space:pre-wrap;overflow-wrap:break-word"><code># current macro regime
-curl https://nexusmcp.site/health
-curl -H "Authorization: Bearer $NEXUS_SERVICE_API_KEY" \\
-  https://nexusmcp.site/api/regime
+  <pre style="background:#111830;border:1px solid #1f2a48;border-radius:10px;padding:1rem 1.15rem;overflow-x:auto;font-size:.85rem;color:#d6def5;white-space:pre-wrap;overflow-wrap:break-word"><code># against a server you run yourself: pip install "pw-nexus-core[serve]", then nexus-core serve
+curl http://127.0.0.1:8080/health
+curl http://127.0.0.1:8080/api/regime          # current macro regime
 
 # planning tools: contract handshake, then invoke one (educational, PII-free)
-curl -H "Authorization: Bearer $NEXUS_SERVICE_API_KEY" \\
-  https://nexusmcp.site/api/planning/tools
-curl -X POST https://nexusmcp.site/api/planning/tools/glide_path \\
-  -H "Authorization: Bearer $NEXUS_SERVICE_API_KEY" \\
+curl http://127.0.0.1:8080/api/planning/tools
+curl -X POST http://127.0.0.1:8080/api/planning/tools/glide_path \\
   -H 'Content-Type: application/json' \\
   -d '{{"currentAge": 40, "retirementAge": 65, "horizonAge": 95, "startEquityWeight": 0.8, "endEquityWeight": 0.4, "shape": "linear"}}'</code></pre>
 
@@ -128,7 +125,7 @@ curl -X POST https://nexusmcp.site/api/planning/tools/glide_path \\
 
   <footer>
     <p style="margin:0 0 1rem">{disclaimer}</p>
-    Nexus Core v{version} · Apache-2.0 · Patent Pending USPTO&nbsp;#64/034,229 ·
+    Nexus Core v{version} · Apache-2.0 · Patent pending (provisional applications filed) ·
     Built by <a href="https://protocolwealthllc.com">Protocol Wealth, LLC</a>
     (SEC-registered RIA, CRD&nbsp;#335298).
   </footer>
@@ -146,7 +143,7 @@ _MCP_LINE = (
 _MCP_GUIDE_CARD = (
     '<a class="card" href="/mcp-guide">'
     '<div class="t">MCP setup guide &rarr;</div>'
-    '<div class="d">Connect Claude Desktop or any MCP client — hosted or local</div>'
+    '<div class="d">Connect an MCP client to a server you run</div>'
     "</a>"
 )
 
@@ -168,8 +165,7 @@ def render_landing(*, mcp_enabled: bool) -> str:
 
 
 _MD_MCP_LINKS = (
-    "- MCP setup guide: https://nexusmcp.site/mcp-guide\n"
-    "- MCP Server Card: https://nexusmcp.site/.well-known/mcp/server-card.json\n"
+    "- MCP setup guide: /mcp-guide\n- MCP Server Card: /.well-known/mcp/server-card.json\n"
 )
 
 _MD_MCP_ENDPOINT = (
@@ -193,16 +189,16 @@ def render_landing_markdown(*, mcp_enabled: bool) -> str:
     mcp_endpoint = _MD_MCP_ENDPOINT if mcp_enabled else ""
     return (
         "# Nexus Core\n\n"
-        "A regime-adaptive financial analysis engine, exposed as a public API and as "
+        "A regime-adaptive financial analysis engine, exposed as a read-only API and as "
         "Model Context Protocol (MCP) tools. Market data, macro signals, options, DeFi "
         "analytics, and PII-free planning and onchain accounting math. Native MCP can "
         "run as a public demo endpoint; production REST/JSON calculation paths can "
         "require a service API key. "
         "Remote MCP clients may complete transparent OAuth with no login.\n\n"
         "## Start here\n\n"
-        "- API documentation (interactive OpenAPI / Swagger): https://nexusmcp.site/docs\n"
-        "- OpenAPI schema (machine-readable contract): https://nexusmcp.site/openapi.json\n"
-        "- Agent site map: https://nexusmcp.site/llms.txt\n"
+        "- API documentation (interactive OpenAPI / Swagger): /docs\n"
+        "- OpenAPI schema (machine-readable contract): /openapi.json\n"
+        "- Agent site map: /llms.txt\n"
         f"{mcp_links}"
         f"- Source (Apache-2.0): {_REPO_URL}\n\n"
         "## Endpoints\n\n"
@@ -218,7 +214,7 @@ def render_landing_markdown(*, mcp_enabled: bool) -> str:
         "inputs only.\n\n"
         "---\n\n"
         f"{_FULL_DISCLAIMER}\n\n"
-        f"Nexus Core v{__version__} | Apache-2.0 | Patent Pending USPTO #64/034,229 | "
+        f"Nexus Core v{__version__} | Apache-2.0 | Patent pending (provisional applications filed) | "
         "Built by Protocol Wealth, LLC (SEC-registered RIA, CRD #335298).\n"
     )
 
