@@ -144,6 +144,20 @@ def test_fetch_company_facts_pads_cik() -> None:
     assert facts["entityName"] == "Apple Inc."
 
 
+def test_user_agent_can_be_set_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers.get("User-Agent"))
+        return httpx.Response(200, json=_COMPANY_FACTS)
+
+    fetch_company_facts(320193, client=_client(handler))
+    monkeypatch.setenv("NEXUS_SEC_USER_AGENT", "Example Adviser data@example.com")
+    fetch_company_facts(320193, client=_client(handler))
+
+    assert seen == [SEC_USER_AGENT, "Example Adviser data@example.com"]
+
+
 def test_fetch_company_facts_404_returns_none() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(404, json={"error": "no xbrl"})

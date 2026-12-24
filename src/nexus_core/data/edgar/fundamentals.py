@@ -25,7 +25,9 @@ chains). The two scoring checks accept *either* a precomputed scalar
 both for redundancy.
 
 SEC fair-use policy **requires** a descriptive ``User-Agent`` on every request.
-All requests in this module send :data:`SEC_USER_AGENT`.
+All requests in this module send :data:`SEC_USER_AGENT`, or the value of the
+``NEXUS_SEC_USER_AGENT`` environment variable when that is set. Set it to your
+own name and contact address when you run this code yourself.
 
 Best-effort throughout: any missing data, network failure, or malformed
 payload degrades to ``None`` / empty rather than raising. All outputs are
@@ -35,6 +37,7 @@ educational / analytical, derived from public SEC filings.
 from __future__ import annotations
 
 import logging
+import os
 from typing import Any
 
 import httpx
@@ -44,13 +47,19 @@ from ..http import fetch_json
 logger = logging.getLogger(__name__)
 
 #: SEC fair-use policy requires a descriptive User-Agent identifying the caller.
+#: This is the default; ``NEXUS_SEC_USER_AGENT`` overrides it.
 SEC_USER_AGENT = "nexus-core research@protocolwealthllc.com"
+_USER_AGENT_ENV = "NEXUS_SEC_USER_AGENT"
 
-_HEADERS: dict[str, str] = {
-    "User-Agent": SEC_USER_AGENT,
-    "Accept-Encoding": "gzip, deflate",
-    "Accept": "application/json",
-}
+
+def _headers() -> dict[str, str]:
+    """Headers for a request to the SEC, read per call so the override applies."""
+    return {
+        "User-Agent": os.environ.get(_USER_AGENT_ENV) or SEC_USER_AGENT,
+        "Accept-Encoding": "gzip, deflate",
+        "Accept": "application/json",
+    }
+
 
 _TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 _COMPANY_FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
@@ -170,7 +179,7 @@ def cik_for_ticker(
     if not symbol:
         return None
     try:
-        payload = fetch_json(_TICKERS_URL, headers=_HEADERS, client=client, timeout=timeout)
+        payload = fetch_json(_TICKERS_URL, headers=_headers(), client=client, timeout=timeout)
     except (httpx.HTTPError, ValueError) as exc:
         logger.debug("SEC ticker map fetch failed: %s", exc)
         return None
@@ -212,7 +221,7 @@ def fetch_company_facts(
     """
     url = _COMPANY_FACTS_URL.format(cik=cik)
     try:
-        payload = fetch_json(url, headers=_HEADERS, client=client, timeout=timeout)
+        payload = fetch_json(url, headers=_headers(), client=client, timeout=timeout)
     except (httpx.HTTPError, ValueError) as exc:
         logger.debug("companyfacts fetch failed for CIK %010d: %s", cik, exc)
         return None
@@ -607,7 +616,7 @@ def fetch_company_submissions(
     """Fetch SEC submissions metadata for ``cik`` (carries ``sic`` + name), or ``None``."""
     url = _SUBMISSIONS_URL.format(cik=cik)
     try:
-        payload = fetch_json(url, headers=_HEADERS, client=client, timeout=timeout)
+        payload = fetch_json(url, headers=_headers(), client=client, timeout=timeout)
     except (httpx.HTTPError, ValueError) as exc:
         logger.debug("SEC submissions fetch failed for CIK %s: %s", cik, exc)
         return None
