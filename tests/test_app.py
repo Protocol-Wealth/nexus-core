@@ -311,6 +311,16 @@ def test_health_exempt_from_rate_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     assert statuses == [200, 200, 200, 200, 200]
 
 
+def test_health_db_is_rate_limited(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Only the exact /health path skips the limiter. /health/db opens a database
+    # connection on each call, so it must count against the caller's budget.
+    monkeypatch.setenv("NEXUS_RATE_LIMIT_PER_MIN", "2")
+    app = create_app(market=_FakeMarket(), macro=_FakeMacro(), enable_mcp=False)
+    with TestClient(app) as client:
+        statuses = [client.get("/health/db").status_code for _ in range(3)]
+    assert statuses == [200, 200, 429]
+
+
 def test_regime_history_503_when_db_unreachable(monkeypatch: pytest.MonkeyPatch) -> None:
     # DATABASE_URL is set but Cloud SQL is momentarily unreachable: the read
     # raises DatabaseUnavailableError → the route degrades to 503, never 500.
