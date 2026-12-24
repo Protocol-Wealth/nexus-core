@@ -11,7 +11,9 @@ from nexus_core.engine.planning import (
     StateResidencyChange,
     tax_aware_withdrawal,
 )
-from nexus_core.engine.planning.tax import ordinary_tax
+from nexus_core.engine.planning.income_model import stacked_ltcg_tax
+from nexus_core.engine.planning.tables import reference_bracket_table
+from nexus_core.engine.planning.tax import ltcg_tax, ordinary_tax
 
 _ACCOUNTS = [
     {"type": "taxable", "balance": 200000, "allocation": {"us_equity": 1.0}},
@@ -281,3 +283,38 @@ def test_bad_filing_status_raises_value_error() -> None:
             age=65,
             other_taxable_income=0,
         )
+
+
+def test_ltcg_tax_stacks_a_large_gain_on_zero_ordinary_income() -> None:
+    # The rate used to come from ordinary income alone, so a gain with no other
+    # income was taxed at 0%. The gain now fills the bands from the bottom, after
+    # the unused standard deduction.
+    table = reference_bracket_table(2026)
+    taxable_gain = 1_000_000.0 - table.standard_deduction["single"]
+    expected = stacked_ltcg_tax(0.0, taxable_gain, table.ltcg_breakpoints["single"])
+
+    tax = ltcg_tax(1_000_000.0, 0.0, "single", year=2026)
+
+    assert tax == pytest.approx(expected)
+    assert tax == pytest.approx(162_087.5)  # 496,050 at 15% + 438,400 at 20%
+
+
+def test_ltcg_tax_splits_a_gain_that_straddles_the_zero_rate_breakpoint() -> None:
+    # 2026 single: 60,000 - 16,100 standard deduction = 43,900 of taxable ordinary
+    # income. The 0% band ends at 49,450, so 5,550 of the gain is taxed at 0% and
+    # the other 4,450 at 15%.
+    assert ltcg_tax(10_000.0, 60_000.0, "single", year=2026) == pytest.approx(667.5)
+
+
+def test_large_taxable_withdrawal_with_no_other_income_is_taxed() -> None:
+    r = tax_aware_withdrawal(
+        year=2026,
+        filing_status="single",
+        accounts=[{"type": "taxable", "balance": 2_000_000, "allocation": {"x": 1.0}}],
+        gross_need=2_000_000,
+        age=60,
+        other_taxable_income=0,
+    )
+    # Half the draw is the assumed gain: 1,000,000, taxed as in the first test.
+    assert r["totalTax"] == pytest.approx(162_087.5)
+    assert r["effectiveRate"] == pytest.approx(0.081, abs=1e-4)

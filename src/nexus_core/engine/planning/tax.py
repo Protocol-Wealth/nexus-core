@@ -238,17 +238,24 @@ def _ltcg_tax(
     *,
     year: int,
 ) -> float:
-    """LTCG tax; rate selected by where ordinary income sits in the breakpoints."""
+    """LTCG tax on ``gains`` stacked on top of taxable ordinary income.
+
+    ``ordinary_income`` is gross. The standard deduction comes off it first, and
+    any deduction it leaves unused shelters the gain, the same order
+    ``income_model.federal_picture`` uses.
+    """
     if gains <= 0:
         return 0.0
-    zero_upper, fifteen_upper = reference_bracket_table(year).ltcg_breakpoints[filing_status]
-    if ordinary_income < zero_upper:
-        rate = 0.0
-    elif ordinary_income < fifteen_upper:
-        rate = 0.15
-    else:
-        rate = 0.20
-    return gains * rate
+    # Imported here because income_model imports this module.
+    from .income_model import stacked_ltcg_tax
+
+    table = reference_bracket_table(year)
+    deduction = table.standard_deduction[filing_status]
+    ordinary = max(0.0, ordinary_income)
+    taxable_gains = max(0.0, gains - max(0.0, deduction - ordinary))
+    return stacked_ltcg_tax(
+        max(0.0, ordinary - deduction), taxable_gains, table.ltcg_breakpoints[filing_status]
+    )
 
 
 def ltcg_tax(
