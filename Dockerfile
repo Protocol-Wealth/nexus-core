@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 #
-# Container image for the nexus-core public deployment (nexusmcp.site).
+# Container image for the nexus-core service.
 # Builds the HTTP API + MCP-over-HTTP server; runs as a non-root user and
 # listens on $PORT (Cloud Run injects this; defaults to 8080).
 

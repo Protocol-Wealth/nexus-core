@@ -1,31 +1,35 @@
 # Deploying nexus-core
 
-This document describes how the public nexus-core surface — [nexusmcp.site](https://nexusmcp.site) —
-is built and deployed. The deployable application lives in
+This document describes Protocol Wealth's own deployment of nexus-core on
+Google Cloud. It is a worked example with placeholders, not a supported hosting
+recipe, and nothing in the code requires this platform. The firm's live
+settings (environment variables, access mode, ingress) are managed outside this
+repository and can differ from the commands shown here. To run nexus-core
+yourself, the "Local run" and "Container build" sections are enough.
+
+The deployable application lives in
 [`src/nexus_core/app/`](src/nexus_core/app/); it exposes the regime engine,
 market/onchain data, options, DeFi analytics, and PII-free planning math as a
-read-only HTTP API plus an MCP-over-HTTP transport. The native MCP transport can
-remain a public demo surface while REST/JSON calculation endpoints are
-optionally service-key gated. Traffic flows Cloudflare → Cloud Run.
+read-only HTTP API plus an MCP-over-HTTP transport.
 
-Three deployable units make up the production system:
+Three deployable units make up the system:
 
-1. **The web service** (`nexus-core serve`) — the public HTTP API + MCP transport.
+1. **The web service** (`nexus-core serve`) — the HTTP API + MCP transport.
 2. **The snapshot job** (`nexus-core snapshot`) — a Cloud Run Job that writes the
-   daily benchmark-price snapshot. It is **not** an HTTP route.
+   daily benchmark-price and regime snapshots. It is **not** an HTTP route.
 3. **The scheduler** — a Cloud Scheduler job that triggers the snapshot job once a
    day using an OAuth service-account identity (no shared secret).
 
 ## What gets deployed
 
-`nexus-core serve` (the container `CMD`) starts a [uvicorn](https://www.uvicorn.org/)
+`nexus-core serve` (the container `CMD`) starts a [uvicorn](https://uvicorn.dev/)
 server hosting the FastAPI application from `nexus_core.app:create_app`:
 
 | Path | Description |
 |------|-------------|
 | `GET /` | Landing page |
-| `GET /health` | Liveness probe (rate-limit exempt) |
-| `GET /health/db` | Database connectivity probe |
+| `GET /health` | Liveness probe (exempt from the rate limit) |
+| `GET /health/db` | Database connectivity probe (rate-limited) |
 | `GET /docs` | Interactive OpenAPI / Swagger UI |
 | `GET /openapi.json` | OpenAPI schema |
 | `GET /mcp-guide` | MCP setup guide |
@@ -37,7 +41,7 @@ server hosting the FastAPI application from `nexus_core.app:create_app`:
 | `POST /register`, `GET /authorize`, `POST /token` | Transparent OAuth 2.1 / PKCE flow for remote MCP clients |
 | `GET /api/regime` | Current macro regime classification |
 | `GET /api/regime/signals` | Raw regime signal readings |
-| `GET /api/score/{ticker}` | 8-check EMF scoring (SEC EDGAR fundamentals) |
+| `GET /api/score/{ticker}` | Eight-check scoring (SEC EDGAR fundamentals) |
 | `GET /api/market/quote/{symbol}` | Latest quote (stocks, ETFs, indices, crypto) |
 | `GET /api/market/history/{symbol}` | OHLCV price history |
 | `GET /api/economic/{series_id}` | FRED economic series |
@@ -68,18 +72,19 @@ server hosting the FastAPI application from `nexus_core.app:create_app`:
 | `GET /api/benchmarks/series?days=` | On-demand benchmark returns (CoinGecko) |
 | `GET /api/benchmarks/history?days=` | Benchmark returns from persisted daily snapshots |
 | `GET /api/usage` | Provider usage / quota report |
-| `POST /mcp` | Model Context Protocol endpoint; full profile includes planning plus four accounting calculation tools, while hosted demo excludes both groups |
-| `GET /api/planning/tools`, `POST /api/planning/tools/{tool_id}` | PII-free planning REST gateway (34 current-source tools, contractVersion `0.1.0`) |
+| `POST /mcp` | Model Context Protocol endpoint; the `full` profile includes planning plus four accounting calculation tools, while the `demo` profile excludes both groups |
+| `GET /api/planning/tools`, `POST /api/planning/tools/{tool_id}` | PII-free planning REST gateway; `GET` returns the contract version and the current tool list |
 | `GET /api/accounting/tools` | De-identified accounting tool discovery and contract-version handshake |
-| `POST /api/accounting/tools/{tool_id}` | Deployed accounting contract `0.2.0`: pricing, decoding, account-scoped FIFO/replay, and PnL tools |
+| `POST /api/accounting/tools/{tool_id}` | Accounting tools: pricing, decoding, account-scoped FIFO/replay, and PnL |
 | `GET /mcp/tools`, `POST /mcp/tools/{tool_id}` | Legacy planning REST gateway aliases |
 
-There is **no client data** and **no public write endpoint** — the daily snapshot
-runs as a Cloud Run Job, not an HTTP route. The hosted `/mcp` transport can use
-transparent OAuth for remote MCP client compatibility; it does not add user login
-or privileged scopes. In restricted mode, `/api/*`, `/api/planning/tools/*`,
-`/api/accounting/tools/*`, and legacy `/mcp/tools/*` require a Nexus API key
-supplied by trusted service callers such as `pw-api`. See [`AUDIT.md`](AUDIT.md).
+There is **no client data** and **no write endpoint**: the daily snapshot runs
+as a Cloud Run Job, not an HTTP route. The `/mcp` transport can use transparent
+OAuth for remote MCP client compatibility; it does not add user login or
+privileged scopes. In `restricted` mode, `/api/*`, `/api/planning/tools/*`,
+`/api/accounting/tools/*`, and legacy `/mcp/tools/*` require a service API key
+supplied by the calling service. In `iam` mode every path except `/health`
+requires a Google-signed ID token from an allow-listed service account.
 
 ## Configuration
 
@@ -99,15 +104,17 @@ runs without any of them, degrading each integration gracefully to
 | `TATUM_API_KEY` | Enables `/api/chain/*` and LP uncollected-fees RPC reads | yes |
 | `VAULTSFYI_API_KEY` | Enables `/api/vaults*` discovery | yes |
 | `THEGRAPH_API_KEY` | Enables `/api/lp/*` Uniswap V3 analytics | yes |
-| `DATABASE_URL` | Cloud SQL persistence; powers `/api/benchmarks/history` and `/health/db` (`503` when unset) | yes |
+| `DATABASE_URL` | Postgres persistence; powers `/api/benchmarks/history`, `/api/regime/history` and `/health/db` (`503` when unset) | yes |
+| `NEXUS_SEC_USER_AGENT` | The `User-Agent` sent to SEC EDGAR; set it to your own contact string (the default names Protocol Wealth) | no |
 | `MCP_OAUTH_SIGNING_KEY` | Enables stateless transparent OAuth for remote `/mcp`; omit locally to keep `/mcp` open | yes in hosted deploy |
 | `NEXUS_PUBLIC_MCP_PROFILE` | `full` (default) or `demo`; full includes the de-identified planning and accounting adapters, while demo registers only closed-world native MCP tools | no |
-| `NEXUS_ACCESS_MODE` | `public` (default) or `restricted`; restricted gates `/api/*` and planning JSON gateway paths | no |
+| `NEXUS_ACCESS_MODE` | `public` (default), `restricted` or `iam`. `restricted` gates `/api/*` and the planning JSON gateway paths with a service key; `iam` requires a Google-signed ID token on every path except `/health` | no |
 | `NEXUS_API_KEYS` | Comma-separated random raw service keys (at least 32 characters) or `sha256:<64 hex digits>` digests; invalid or empty restricted-mode configuration fails at startup | yes when restricted |
+| `NEXUS_IAM_AUDIENCE` · `NEXUS_IAM_ALLOWED_EMAILS` | `iam` mode only: the expected token audience and the comma-separated service-account emails allowed to call; both are required in that mode | no |
 | `NEXUS_MCP_CLIENT_SECRETS` | **SECRET-BEARING — mount from Secret Manager, never as plain config.** Comma-separated raw secrets or `sha256:<hex>` digests that may mint an `/mcp` access token via the OAuth `client_credentials` grant — the non-interactive path for CLIs, coding agents and cron. A raw entry is bearer-equivalent: anyone holding it can mint transport tokens, so prefer the `sha256:<hex>` form and keep raw material out of the environment, exactly as for `NEXUS_API_KEYS`. Unset disables the grant entirely (not advertised, not accepted); it also stays off unless `MCP_OAUTH_SIGNING_KEY` is set, since without it there is no OAuth to grant. **Separate from `NEXUS_API_KEYS` on purpose**: those gate the REST surfaces, and one variable for both would mean neither could be revoked without the other | no (secret when set) |
-| `NEXUS_RATE_LIMIT_PER_MIN` | Per-IP request budget (default `60`) | no |
+| `NEXUS_RATE_LIMIT_PER_MIN` | Per-IP request budget (default `60`); `/health` and the MCP transport path are exempt | no |
 | `NEXUS_CORS_ORIGINS` | Comma-separated CORS allow-list (default `*`) | no |
-| `PORT` | Listen port (Cloud Run injects this; default `8080`) | no |
+| `HOST` · `PORT` | Bind address (default `0.0.0.0`) and listen port (Cloud Run injects this; default `8080`) | no |
 
 yfinance (keyless) and CoinGecko (keyless) work with zero configuration, so a
 no-secrets deployment still serves live market data and regime classification.
@@ -116,10 +123,10 @@ no-secrets deployment still serves live market data and regime classification.
 
 ```bash
 pip install -e ".[serve]"
-nexus-core serve                 # http://127.0.0.1:8080
+nexus-core serve                 # port 8080 on all interfaces (set HOST to change)
 nexus-core serve --port 9000     # override the port
-nexus-core mcp                   # MCP server over stdio (for Claude Desktop)
-nexus-core snapshot              # run the daily benchmark snapshot job once
+nexus-core mcp                   # MCP server over stdio (for a local MCP client)
+nexus-core snapshot              # run the daily snapshot job once (needs DATABASE_URL)
 ```
 
 ## Container build
@@ -137,8 +144,8 @@ differ between the web service and the snapshot job.
 
 nexus-core runs on Google Cloud. The commands below use placeholders in angle
 brackets (`<PROJECT_ID>`, `<SERVICE_ACCOUNT>`, `<VPC_NETWORK>`, `<VPC_SUBNET>`,
-`<SQL_INSTANCE>`, `<API_KEY_DIGEST_SECRET>`, `<DATABASE_URL_SECRET>`,
-`<SERVICE_URL>`); substitute your own values. nexus-core deploys to Cloud Run from source — Cloud Build builds the `Dockerfile`
+`<SQL_INSTANCE>`, `<SERVICE_URL>`, `<YOUR_DOMAIN>` and one `<..._SECRET>` name
+per secret); substitute your own values. nexus-core deploys to Cloud Run from source — Cloud Build builds the `Dockerfile`
 automatically.
 
 **Prerequisites** (one-time, per project): `gcloud` CLI authenticated; the Cloud
@@ -153,24 +160,23 @@ All provider keys and the database URL live in Secret Manager. The runtime SA
 reads them via `--set-secrets`. Create each once:
 
 ```bash
-printf '%s' "YOUR_FRED_KEY"        | gcloud secrets create nexus-fred-api-key --data-file=-
-printf '%s' "YOUR_MARKETSTACK_KEY" | gcloud secrets create nexus-marketstack-api-key --data-file=-
-printf '%s' "YOUR_COINGECKO_KEY"   | gcloud secrets create nexus-coingecko-api-key --data-file=-
-printf '%s' "YOUR_EIA_KEY"         | gcloud secrets create nexus-eia-api-key --data-file=-
-printf '%s' "YOUR_BEA_KEY"         | gcloud secrets create nexus-bea-api-key --data-file=-
-printf '%s' "YOUR_DEBANK_KEY"      | gcloud secrets create nexus-debank-api-key --data-file=-
-printf '%s' "YOUR_TATUM_KEY"       | gcloud secrets create nexus-tatum-api-key --data-file=-
-printf '%s' "YOUR_VAULTSFYI_KEY"   | gcloud secrets create nexus-vaultsfyi-api-key --data-file=-
-printf '%s' "YOUR_THEGRAPH_KEY"    | gcloud secrets create nexus-thegraph-api-key --data-file=-
+printf '%s' "YOUR_FRED_KEY"        | gcloud secrets create <FRED_KEY_SECRET> --data-file=-
+printf '%s' "YOUR_MARKETSTACK_KEY" | gcloud secrets create <MARKETSTACK_KEY_SECRET> --data-file=-
+printf '%s' "YOUR_COINGECKO_KEY"   | gcloud secrets create <COINGECKO_KEY_SECRET> --data-file=-
+printf '%s' "YOUR_EIA_KEY"         | gcloud secrets create <EIA_KEY_SECRET> --data-file=-
+printf '%s' "YOUR_BEA_KEY"         | gcloud secrets create <BEA_KEY_SECRET> --data-file=-
+printf '%s' "YOUR_DEBANK_KEY"      | gcloud secrets create <DEBANK_KEY_SECRET> --data-file=-
+printf '%s' "YOUR_TATUM_KEY"       | gcloud secrets create <TATUM_KEY_SECRET> --data-file=-
+printf '%s' "YOUR_VAULTSFYI_KEY"   | gcloud secrets create <VAULTSFYI_KEY_SECRET> --data-file=-
+printf '%s' "YOUR_THEGRAPH_KEY"    | gcloud secrets create <THEGRAPH_KEY_SECRET> --data-file=-
 printf '%s' "YOUR_DATABASE_URL"    | gcloud secrets create <DATABASE_URL_SECRET> --data-file=-
-printf '%s' "YOUR_RANDOM_SIGNING_KEY" | gcloud secrets create nexus-mcp-oauth-signing-key --data-file=-
+printf '%s' "YOUR_RANDOM_SIGNING_KEY" | gcloud secrets create <OAUTH_SIGNING_KEY_SECRET> --data-file=-
 ```
 
 Restricted REST/JSON mode reads a Secret Manager secret, `<API_KEY_DIGEST_SECRET>`,
 managed outside this repository (for example by Terraform). It contains the
 accepted `sha256:<hex>` digest list for `NEXUS_API_KEYS`. Do not mount the raw
-service key on Nexus; the raw bearer key is held by `pw-api` as
-`NEXUS_SERVICE_API_KEY`.
+service key on the service; the raw bearer key is held by the calling service.
 
 ### 2. Private database
 
@@ -194,17 +200,17 @@ gcloud run deploy nexus-core \
   --vpc-egress private-ranges-only \
   --add-cloudsql-instances <PROJECT_ID>:us-central1:<SQL_INSTANCE> \
   --set-env-vars "NEXUS_PUBLIC_MCP_PROFILE=demo,NEXUS_ACCESS_MODE=restricted" \
-  --set-secrets "FRED_API_KEY=nexus-fred-api-key:latest,\
-MARKETSTACK_API_KEY=nexus-marketstack-api-key:latest,\
-COINGECKO_API_KEY=nexus-coingecko-api-key:latest,\
-EIA_API_KEY=nexus-eia-api-key:latest,\
-BEA_API_KEY=nexus-bea-api-key:latest,\
-DEBANK_API_KEY=nexus-debank-api-key:latest,\
-TATUM_API_KEY=nexus-tatum-api-key:latest,\
-VAULTSFYI_API_KEY=nexus-vaultsfyi-api-key:latest,\
-THEGRAPH_API_KEY=nexus-thegraph-api-key:latest,\
+  --set-secrets "FRED_API_KEY=<FRED_KEY_SECRET>:latest,\
+MARKETSTACK_API_KEY=<MARKETSTACK_KEY_SECRET>:latest,\
+COINGECKO_API_KEY=<COINGECKO_KEY_SECRET>:latest,\
+EIA_API_KEY=<EIA_KEY_SECRET>:latest,\
+BEA_API_KEY=<BEA_KEY_SECRET>:latest,\
+DEBANK_API_KEY=<DEBANK_KEY_SECRET>:latest,\
+TATUM_API_KEY=<TATUM_KEY_SECRET>:latest,\
+VAULTSFYI_API_KEY=<VAULTSFYI_KEY_SECRET>:latest,\
+THEGRAPH_API_KEY=<THEGRAPH_KEY_SECRET>:latest,\
 DATABASE_URL=<DATABASE_URL_SECRET>:latest,\
-MCP_OAUTH_SIGNING_KEY=nexus-mcp-oauth-signing-key:latest,\
+MCP_OAUTH_SIGNING_KEY=<OAUTH_SIGNING_KEY_SECRET>:latest,\
 NEXUS_API_KEYS=<API_KEY_DIGEST_SECRET>:latest"
 ```
 
@@ -227,7 +233,7 @@ curl https://<SERVICE_URL>/health/db
 # mounted. With `NEXUS_PUBLIC_MCP_PROFILE=demo`, an OAuth MCP `tools/list` should
 # return only option_price, collar_book, classify_layer, health, and describe.
 
-# Restricted REST/planning paths should 401 without the pw-api service key.
+# Restricted REST/planning paths should 401 without the service key.
 curl -i https://<SERVICE_URL>/api/planning/tools
 curl -H "Authorization: Bearer ${NEXUS_SERVICE_API_KEY}" \
   https://<SERVICE_URL>/api/planning/tools
@@ -267,9 +273,9 @@ gcloud run jobs deploy nexus-snapshot-job \
   --vpc-egress private-ranges-only \
   --set-cloudsql-instances <PROJECT_ID>:us-central1:<SQL_INSTANCE> \
   --set-secrets "DATABASE_URL=<DATABASE_URL_SECRET>:latest,\
-COINGECKO_API_KEY=nexus-coingecko-api-key:latest,\
-FRED_API_KEY=nexus-fred-api-key:latest,\
-MARKETSTACK_API_KEY=nexus-marketstack-api-key:latest"
+COINGECKO_API_KEY=<COINGECKO_KEY_SECRET>:latest,\
+FRED_API_KEY=<FRED_KEY_SECRET>:latest,\
+MARKETSTACK_API_KEY=<MARKETSTACK_KEY_SECRET>:latest"
 ```
 
 > **`FRED_API_KEY` is REQUIRED on the job, not optional.** The job runs two legs: the
@@ -311,11 +317,11 @@ gcloud scheduler jobs create http nexus-daily-snapshot \
 DNS is operator-controlled — run this once the service URL is confirmed healthy:
 
 ```bash
-gcloud run domain-mappings create --service nexus-core --domain nexusmcp.site --region us-central1
+gcloud run domain-mappings create --service nexus-core --domain <YOUR_DOMAIN> --region us-central1
 ```
 
-`gcloud` prints the DNS records to add at the `nexusmcp.site` registrar. In
-production, Cloudflare fronts the service: a methods rule blocks non-`GET`/`POST`/
+`gcloud` prints the DNS records to add at the domain's registrar. In the firm's
+deployment, Cloudflare fronts the service: a methods rule blocks non-`GET`/`POST`/
 `OPTIONS` requests and an edge rate-limit guards the cost endpoints, with the
 origin behind a Cloud Run managed TLS certificate.
 
@@ -352,9 +358,6 @@ changes. The Cloud Scheduler job persists across redeploys.
   [`src/nexus_core/app/ratelimit.py`](src/nexus_core/app/ratelimit.py). The
   limiter resolves the client IP spoofing-resistantly (`CF-Connecting-IP`, then
   the rightmost `X-Forwarded-For` entry).
-- The database is private-only; persistence and `/api/benchmarks/history` return
-  `503` when `DATABASE_URL` is unset. There are no credentials in config — all
-  secrets live in Secret Manager.
-- A GitHub Actions deploy workflow can be added once Workload Identity Federation
-  is configured for the repository; until then deploys are run manually via the
-  commands above.
+- The database is private-only; persistence, `/api/benchmarks/history` and
+  `/api/regime/history` return `503` when `DATABASE_URL` is unset. There are no
+  credentials in config: all secrets live in Secret Manager.

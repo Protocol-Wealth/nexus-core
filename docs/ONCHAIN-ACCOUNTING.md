@@ -36,9 +36,9 @@ top-level response reports an `accounting` category and accounting contract
 input failures to MCP `ToolError`, and adds the same contract/disclaimer envelope
 as REST.
 
-The hosted service runs `NEXUS_PUBLIC_MCP_PROFILE=demo`. MCP demo construction
-returns before the accounting registry or historian is attached to MCP, so none
-of the accounting tools are publicly exposed there. Full-profile registration
+With `NEXUS_PUBLIC_MCP_PROFILE=demo`, MCP construction returns before the
+accounting registry or historian is attached to MCP, so none of the accounting
+tools are registered in that profile. Full-profile registration
 remains read-only and does not move identity, private ingestion, persistence,
 approvals, or statement release into this repository.
 

@@ -5,13 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pw-nexus-core"
 version = "1.0.3"
-description = "Open source regime-adaptive financial analysis engine with MCP tool orchestration"
+description = "Open-source financial planning and market-regime calculations, as a Python library and a self-hostable service"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "Apache-2.0" }
 authors = [
     { name = "Protocol Wealth, LLC", email = "opensource@protocolwealthllc.com" },
-    { name = "Nicholas Rygiel", email = "nick@protocolwealthllc.com" },
 ]
 keywords = [
     "finance",
@@ -25,7 +24,7 @@ keywords = [
     "fintech",
 ]
 classifiers = [
-    "Development Status :: 5 - Production/Stable",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Financial and Insurance Industry",
     "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
@@ -151,12 +150,11 @@ all = [
 ]
 
 [project.urls]
-Homepage = "https://nexusmcp.site"
+Homepage = "https://github.com/Protocol-Wealth/nexus-core"
 Documentation = "https://github.com/Protocol-Wealth/nexus-core/tree/main/docs"
 Repository = "https://github.com/Protocol-Wealth/nexus-core"
 Issues = "https://github.com/Protocol-Wealth/nexus-core/issues"
 Changelog = "https://github.com/Protocol-Wealth/nexus-core/blob/main/CHANGELOG.md"
-"Patent" = "https://patentcenter.uspto.gov/applications/64034229"
 
 [project.scripts]
 nexus-core = "nexus_core.cli:main"

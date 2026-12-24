@@ -1,140 +1,66 @@
 # Third-Party Licenses
 
-Nexus Core bundles or derives from the following open-source software. Each
-section contains the upstream copyright notice and license text verbatim.
+Nexus Core does not bundle the source code of the packages it depends on. It
+declares them in [`pyproject.toml`](pyproject.toml); pip installs each one from
+its own distribution, under its own license. This file lists every dependency
+`pyproject.toml` declares, outside the `dev` extra, with the license that
+package reports in its PyPI metadata (checked 2026-12-24).
+
+`pyproject.toml` is the source of truth for what is declared. To see the
+licenses of what is installed in your own environment, including packages
+pulled in indirectly, run:
+
+```bash
+pip install pip-licenses
+pip-licenses --format=markdown
+```
 
 If you find an omission or error, please open an issue.
 
----
+## Core dependencies
 
-## MIT License
+| Package | License |
+|---------|---------|
+| [fastapi](https://github.com/fastapi/fastapi) | MIT |
+| [python-multipart](https://github.com/Kludex/python-multipart) | Apache-2.0 |
+| [uvicorn](https://uvicorn.dev/) | BSD-3-Clause |
+| [pydantic](https://github.com/pydantic/pydantic) | MIT |
+| [httpx](https://github.com/encode/httpx) | BSD-3-Clause |
+| [structlog](https://github.com/hynek/structlog) | MIT OR Apache-2.0 |
+| [asyncpg](https://github.com/MagicStack/asyncpg) | Apache-2.0 |
+| [PyJWT](https://github.com/jpadilla/pyjwt) | MIT |
+| [cryptography](https://github.com/pyca/cryptography) (through `pyjwt[crypto]`) | Apache-2.0 OR BSD-3-Clause |
+| [pandas](https://github.com/pandas-dev/pandas) | BSD-3-Clause |
+| [numpy](https://github.com/numpy/numpy) | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 |
+| [scipy](https://github.com/scipy/scipy) | BSD-3-Clause; its wheels also bundle components under other licenses, listed in its license file |
 
-The following components are distributed under the MIT License:
+## Optional extras
 
-- PyPortfolioOpt — Copyright (c) 2018 Robert Andrew Martin
-- ffn — Copyright (c) 2014 Philippe Morissette
-- FinancePy — Copyright (c) 2019 Dominic O'Kane
-- edgartools — Copyright (c) 2022 Dwight Gunning
-- sec-edgar-downloader — Copyright (c) 2019 Jad Chaar
-- edgar-crawler — Copyright (c) 2022 Lefteris Loukas
-- sec-parser — Copyright (c) 2023 Alphanome AI
-- FinGPT — Copyright (c) 2023 AI4Finance Foundation
-- FinRL — Copyright (c) 2020 AI4Finance Foundation
-- WenFire — Copyright (c) 2023 Bas Nijholt
+| Extra | Package | License | Imported by this repository's code |
+|-------|---------|---------|-------------------------------------|
+| `optimization`, `serve` | [PyPortfolioOpt](https://github.com/PyPortfolio/PyPortfolioOpt) | MIT | yes |
+| `optimization` | [Riskfolio-Lib](https://github.com/dcajasn/Riskfolio-Lib) | BSD-3-Clause | yes |
+| `optimization` | [skfolio](https://github.com/skfolio/skfolio) | BSD-3-Clause | no |
+| `pricing` | [QuantLib](https://github.com/lballabio/QuantLib) | BSD-3-Clause | no |
+| `edgar` | [edgartools](https://github.com/dgunning/edgartools) | MIT | yes |
+| `edgar` | [arelle-release](https://github.com/Arelle/Arelle) | Apache-2.0 | no |
+| `edgar` | [sec-parser](https://github.com/alphanome-ai/sec-parser) | MIT | no |
+| `edgar` | [sec-edgar-downloader](https://github.com/jadchaar/sec-edgar-downloader) | MIT | no |
+| `market`, `serve` | [yfinance](https://github.com/ranaroussi/yfinance) | Apache-2.0 | yes |
+| `mcp`, `serve` | [fastmcp](https://github.com/PrefectHQ/fastmcp) | Apache-2.0 | yes |
+| `ai` | [FinRL](https://github.com/AI4Finance-Foundation/FinRL) | MIT | no |
+| `ai` | [transformers](https://github.com/huggingface/transformers) | Apache-2.0 | yes |
+| `ai` | [torch](https://github.com/pytorch/pytorch) | Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib | no (used through transformers) |
+| `onchain` | [web3](https://github.com/ethereum/web3.py) | MIT | no |
 
-### MIT License Text
-
-```
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
----
-
-## BSD 3-Clause License
-
-The following components are distributed under the BSD 3-Clause License:
-
-- Riskfolio-Lib — Copyright (c) 2020 Dany Cajas
-- skfolio — Copyright (c) 2023 skfolio contributors
-
-### BSD 3-Clause License Text
-
-```
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-1. Redistributions of source code must retain the above copyright notice, this
-   list of conditions and the following disclaimer.
-
-2. Redistributions in binary form must reproduce the above copyright notice,
-   this list of conditions and the following disclaimer in the documentation
-   and/or other materials provided with the distribution.
-
-3. Neither the name of the copyright holder nor the names of its
-   contributors may be used to endorse or promote products derived from
-   this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-```
-
----
-
-## Modified BSD License (QuantLib)
-
-- QuantLib — Copyright (c) 2000-2026 StatPro Italia srl
-
-Full text: https://www.quantlib.org/license.shtml
-
----
-
-## Apache License, Version 2.0
-
-The following components are distributed under the Apache License, Version 2.0:
-
-- empyrical-reloaded — Copyright (c) 2016 Quantopian, Inc.
-- pyfolio-reloaded — Copyright (c) 2015 Quantopian, Inc.
-- Arelle — Copyright (c) 2010 Mark V Systems Limited
-- yfinance — Copyright (c) 2017 Ran Aroussi
-- zipline-reloaded — Copyright (c) 2014 Quantopian, Inc.
-- alphalens — Copyright (c) 2016 Quantopian, Inc.
-- FinRobot — Copyright (c) 2024 AI4Finance Foundation
-- FinBERT — Copyright (c) 2019 Prosus AI
-- Moov Watchman — Copyright (c) 2019 Moov Financial, Inc.
-
-### Apache 2.0 License Text
-
-Full text available at: https://www.apache.org/licenses/LICENSE-2.0
-
-Key terms:
-- You must give any other recipients of the Work or Derivative Works a copy of this License
-- You must cause any modified files to carry prominent notices stating that You changed the files
-- You must retain all copyright, patent, trademark, and attribution notices
-- If the Work includes a NOTICE file, the Derivative Works must include a readable copy of the attribution notices
-
----
-
-## Reference Architecture (AGPL - Not Bundled)
-
-The following projects are AGPL-licensed and inform our architecture but
-contain no copied code. Each has its own license:
-
-- **OpenBB Platform** (AGPL-3.0) — https://github.com/OpenBB-finance/OpenBB/blob/main/LICENSE
-  We reference their data aggregation architecture.
-
-- **SEC EDGAR Toolkit** (AGPL-3.0) — https://github.com/stefanoamorelli/sec-edgar-toolkit
-  We reference their TS+Python monorepo structure.
-
----
+The `ai` extra's sentiment wrapper loads the
+[FinBERT](https://github.com/ProsusAI/finBERT) model (Apache-2.0) by name at
+run time. The model is downloaded by the user's own environment and is not
+part of this repository or its distributions.
 
 ## Reporting License Issues
 
 If you believe this project infringes any third-party license or intellectual
 property right, please open an issue at
 https://github.com/Protocol-Wealth/nexus-core/issues or email
-legal@protocolwealthllc.com. We take attribution seriously and will respond
-promptly.
+legal@protocolwealthllc.com.

@@ -33,6 +33,7 @@ def test_install_guidance_uses_unambiguous_distribution_name() -> None:
         ROOT / "README.md",
         *(ROOT / "src" / "nexus_core").rglob("*.py"),
         *(ROOT / "examples").glob("*.py"),
+        ROOT / "examples" / "README.md",
     ]
 
     for path in paths:
