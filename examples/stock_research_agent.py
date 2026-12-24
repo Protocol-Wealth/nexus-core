@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Protocol Wealth, LLC and contributors.
-"""Reference stock-idea agent — Claude Agent SDK over the hosted nexus-core MCP.
+"""Reference stock-idea agent — Claude Agent SDK over a nexus-core MCP server.
 
 A minimal agent that lets Claude evaluate a single equity idea (e.g. a name a
 research service has flagged) through nexus-core's **regime + EMF durability**
@@ -10,11 +10,14 @@ a graded **REGIME×SCORE dossier** — explicitly labelling the legs nexus-core 
 NOT surface today (valuation, analyst consensus, forward estimates, real equity
 IV/skew, news/sentiment) as gaps rather than inventing them.
 
-It talks to the PUBLIC hosted server at ``nexusmcp.site/mcp`` (no account, no key,
-read-only), so you do NOT need to install or run nexus-core to try it.
+It talks to a nexus-core server you run yourself. By default that is the one
+``nexus-core serve`` starts on this machine, at ``http://127.0.0.1:8080/mcp/``.
+Set ``NEXUS_MCP_URL`` to use another.
 
 Run::
 
+    pip install "pw-nexus-core[serve]"
+    nexus-core serve                  # in another terminal; listens on port 8080
     pip install claude-agent-sdk      # not a nexus-core dependency; this demo only
     export ANTHROPIC_API_KEY=sk-ant-...
     python examples/stock_research_agent.py
@@ -29,9 +32,11 @@ ENHANCEMENT.md`` for the planned tools that fill the labelled gaps.
 from __future__ import annotations
 
 import asyncio
+import os
 
-#: The public, read-only hosted MCP endpoint (MCP over HTTP / Streamable HTTP).
-MCP_URL = "https://nexusmcp.site/mcp/"
+#: The MCP endpoint (MCP over HTTP / Streamable HTTP): a local ``nexus-core serve``
+#: unless ``NEXUS_MCP_URL`` names another.
+MCP_URL = os.environ.get("NEXUS_MCP_URL", "http://127.0.0.1:8080/mcp/")
 
 #: Key for the server in the SDK's mcp_servers map; tool names derive from it as
 #: ``mcp__<key>__<tool_id>``.
@@ -105,7 +110,7 @@ PROMPT = (
 
 
 async def main() -> None:
-    """Connect the Agent SDK to the hosted nexus-core MCP server and ask once."""
+    """Connect the Agent SDK to the nexus-core MCP server and ask once."""
     try:
         from claude_agent_sdk import ClaudeAgentOptions, query
     except ImportError as exc:  # pragma: no cover - demo dependency, not a repo dep
