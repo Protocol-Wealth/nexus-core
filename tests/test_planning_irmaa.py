@@ -222,3 +222,6 @@ def test_a_magi_exactly_on_a_floor_follows_the_cms_wording(
 
     assert at(top_floor).in_top_tier is True
     assert at(top_floor - 1).in_top_tier is False
+    # Converting the reported headroom must not land on the top floor.
+    assert at(top_floor - 1).irmaa_safe_headroom == 0.0
+    assert at(top_floor - 2).irmaa_safe_headroom == 1.0

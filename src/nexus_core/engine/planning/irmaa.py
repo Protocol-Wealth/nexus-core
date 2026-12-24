@@ -102,7 +102,11 @@ def irmaa_headroom(
         next_tier = table.tiers[current_index + 1]
         step = next_tier.annual_surcharge_per_person - current_tier.annual_surcharge_per_person
         cliff_cost = round(step * per_person, 2)
-        headroom = round(max(0.0, next_floor - buffer - magi_ex_conversion), 2)
+        # A MAGI exactly on the top tier's floor is in the top tier ("greater
+        # than or equal to"), so the last safe dollar is one below that floor.
+        # A middle floor is itself still in the tier below.
+        last_safe = next_floor - 1.0 if current_index + 1 == top_index else next_floor
+        headroom = round(max(0.0, last_safe - buffer - magi_ex_conversion), 2)
 
     return IrmaaHeadroom(
         target_premium_year=target_premium_year,

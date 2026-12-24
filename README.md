@@ -150,6 +150,7 @@ when its provider key is absent.
 
 ## API
 
+### Meta
 
 | Endpoint | Description |
 |----------|-------------|
@@ -164,6 +165,7 @@ when its provider key is absent.
 | `GET /api/planning/tools` · `POST /api/planning/tools/{id}` | Planning JSON gateway (PII-free). `GET` returns the contract version and the current tool list; the registry is `src/nexus_core/app/planning/tools.py`. Legacy `/mcp/tools` aliases remain for compatibility |
 | `GET /api/accounting/tools` · `POST /api/accounting/tools/{id}` | REST accounting gateway: `describe`, `price_history`, `decode_onchain_events`, `compute_cost_basis` and `onchain_pnl_report`. `GET` returns the contract version. The four calculation handlers are also registered as MCP tools in the `full` profile |
 
+### Regime & Scoring
 
 | Endpoint | Description |
 |----------|-------------|
@@ -253,9 +255,7 @@ MCP Client (Claude, GPT, Gemini)  /  REST clients
 Nexus Core (FastAPI + FastMCP)
 ├── Regime Engine (engine/regime)
 │   ├── Core signals: Gold/SPX vs 200WMA, real rates, DXY, VIX, credit spreads (BBB OAS)
-
-## Architecture
-
+│   ├── Supplementary: yield curve (2s10s), precious metals
 │   └── 5 regime states (Growth, Transition, Hard Asset, Deflation, Repression)
 ├── Scoring (engine/scoring/emf)
 │   └── 8-check durability scoring + confidence tiers (SEC EDGAR fundamentals)
@@ -282,8 +282,6 @@ Nexus Core (FastAPI + FastMCP)
     ├── @mcp.tool() decorator pattern
     └── Pluggable ResponseFilter hooks (adopter-supplied auth / PII / audit)
 ```
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the signal ensemble, regime-state table, 8-check definitions, and the `ResponseFilter` tiering hook.
 
 `emf` in module and path names (for example `engine/scoring/emf`) is the short
 internal name of Protocol Wealth's regime and scoring framework.

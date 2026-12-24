@@ -104,7 +104,7 @@ runs without any of them, degrading each integration gracefully to
 | `TATUM_API_KEY` | Enables `/api/chain/*` and LP uncollected-fees RPC reads | yes |
 | `VAULTSFYI_API_KEY` | Enables `/api/vaults*` discovery | yes |
 | `THEGRAPH_API_KEY` | Enables `/api/lp/*` Uniswap V3 analytics | yes |
-| `DATABASE_URL` | Postgres persistence; powers `/api/benchmarks/history`, `/api/regime/history` and `/health/db` (`503` when unset) | yes |
+| `DATABASE_URL` | Postgres persistence; powers `/api/benchmarks/history`, `/api/regime/history` and `/health/db` (which answers `200` with `{"database": "unconfigured"}` when unset and `"unreachable"` when the ping fails; read the body, not the status) | yes |
 | `NEXUS_SEC_USER_AGENT` | The `User-Agent` sent to SEC EDGAR; set it to your own contact string (the default names Protocol Wealth) | no |
 | `MCP_OAUTH_SIGNING_KEY` | Enables stateless transparent OAuth for remote `/mcp`; omit locally to keep `/mcp` open | yes in hosted deploy |
 | `NEXUS_PUBLIC_MCP_PROFILE` | `full` (default) or `demo`; full includes the de-identified planning and accounting adapters, while demo registers only closed-world native MCP tools | no |
