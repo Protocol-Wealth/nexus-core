@@ -14,9 +14,10 @@ name: Deploy
 # Cloud SQL and scaling setting already on the service is kept as it is.
 #
 # Rollout is a canary: the new revision is created with NO traffic and a tag,
-# /health is checked on the tag URL, and only then does traffic move to it.
-# A failed smoke check leaves the current revision serving. Moving traffic sets
-# 100% on the new revision, which also clears any manual traffic split.
+# /health is checked on the tag URL, traffic moves to it (100%, which also
+# clears any manual traffic split), and then the canary tag is removed so old
+# revisions are not kept alive by a traffic tag. A failed smoke check leaves
+# the current revision serving and removes the canary tag.
 #
 # Identity: nexus-core-deployer@pwllc-shared (pw-infrastructure#892,
 # terraform/app-deployers/nexus-core-deployer.tf), reachable only from
@@ -236,3 +237,39 @@ jobs:
       - name: Note a skipped private-engine deploy
         if: steps.fresh.outputs.deploy == 'true' && vars.NEXUS_INTERNAL_SERVICE == ''
         run: echo "::notice::NEXUS_INTERNAL_SERVICE is unset, so the private engine was not updated (it may not exist yet)."
+
+      # After the private engine, not before it: this step can fail (an API
+      # error, a 429), and a failed housekeeping step must not leave the private
+      # engine on the old image while the public one serves the new one.
+      - name: Remove canary tag after traffic shift
+        id: remove_canary_tag
+        if: steps.fresh.outputs.deploy == 'true'
+        run: |
+          set -euo pipefail
+          gcloud run services update-traffic "$SERVICE" \
+            --region="$REGION" \
+            --project="$PROJECT_ID" \
+            --remove-tags="$CANARY_TAG" \
+            --quiet
+          STALE_TAG=$(gcloud run services describe "$SERVICE" \
+            --region="$REGION" --project="$PROJECT_ID" --format=json \
+            | jq -r --arg t "$CANARY_TAG" '[.status.traffic[] | select(.tag == $t)][0].tag // empty')
+          if [ -n "$STALE_TAG" ]; then
+            echo "::error::Canary tag $CANARY_TAG is still present on $SERVICE."
+            exit 1
+          fi
+          echo "Removed canary tag $CANARY_TAG from $SERVICE"
+
+      - name: Remove canary tag on failure
+        # Guarded on the tag alone. NEW_REVISION is written only after the digest
+        # check passes, so a tagged revision that runs the wrong image would
+        # otherwise keep its tag address.
+        if: failure() && env.CANARY_TAG != '' && steps.remove_canary_tag.outcome != 'success'
+        run: |
+          set -euo pipefail
+          gcloud run services update-traffic "$SERVICE" \
+            --region="$REGION" \
+            --project="$PROJECT_ID" \
+            --remove-tags="$CANARY_TAG" \
+            --quiet \
+            || echo "::warning::Could not remove canary tag $CANARY_TAG from $SERVICE. If the tag was created, remove it by hand so the revision it names is not kept alive."
