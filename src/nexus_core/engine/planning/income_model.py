@@ -114,11 +114,14 @@ def federal_picture(
     *,
     n_seniors: int,
     conversion_taxable: float,
+    tax_year: int | None = None,
 ) -> FederalPicture:
     """Full federal tax picture with ``conversion_taxable`` added as ordinary income.
 
     ``conversion_taxable`` is the *taxable* portion of the conversion (after the
     pro-rata basis split); pass 0.0 for the before-conversion baseline.
+    ``tax_year`` is the year being computed when it differs from the table's own
+    year (see ``BracketTable.total_deduction``).
     """
     net_cap = income.short_term_gains + income.long_term_gains
     agi_capital = net_cap if net_cap >= 0.0 else max(net_cap, -_MAX_CAPITAL_LOSS_OFFSET)
@@ -149,7 +152,7 @@ def federal_picture(
     magi_niit = agi
 
     deduction = bt.total_deduction(
-        fs, itemized=_itemized(income), n_seniors=n_seniors, magi=magi_irmaa
+        fs, itemized=_itemized(income), n_seniors=n_seniors, magi=magi_irmaa, tax_year=tax_year
     )
     brackets = bt.brackets_for(fs)
     breakpoints = bt.ltcg_breakpoints[fs]

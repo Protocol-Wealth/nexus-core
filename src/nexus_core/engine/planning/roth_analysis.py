@@ -330,6 +330,7 @@ def _analyze_year(
             bracket_table,
             n_seniors=n_seniors,
             conversion_taxable=conversion_gross * taxable_fraction,
+            tax_year=year,
         )
 
     base = pic(0.0)
@@ -684,6 +685,7 @@ def _do_nothing(
             1 for by in contract.birth_years if first_rmd_year - by >= bracket_table.senior_age
         ),
         conversion_taxable=0.0,
+        tax_year=max(first_rmd_year, contract.tax_year),
     )
     rmd_amount = first_rmd["rmdAmount"]
     rate = marginal_ordinary_rate(

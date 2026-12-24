@@ -32,6 +32,11 @@ _FILING_STATUSES: tuple[FilingStatus, ...] = (
     "head_of_household",
 )
 
+#: Last tax year of the OBBBA deduction for seniors. IRS fact sheet "Tax
+#: deductions for working Americans and seniors": "Effective for 2025 through
+#: 2028".
+SENIOR_BONUS_LAST_TAX_YEAR = 2028
+
 
 class TableError(ValueError):
     """A malformed injected table."""
@@ -171,10 +176,23 @@ class BracketTable:
         )
 
     def total_deduction(
-        self, fs: FilingStatus, *, itemized: float | None, n_seniors: int, magi: float
+        self,
+        fs: FilingStatus,
+        *,
+        itemized: float | None,
+        n_seniors: int,
+        magi: float,
+        tax_year: int | None = None,
     ) -> float:
         """Total below-the-line deduction: itemized-or-standard (+ additional 65+
-        standard if not itemizing) + the phased-out OBBBA senior bonus."""
+        standard if not itemizing) + the phased-out OBBBA senior bonus.
+
+        The bonus is zero for a married-separate filer (a married taxpayer must
+        file jointly to claim it) and for a tax year after
+        ``SENIOR_BONUS_LAST_TAX_YEAR``. ``tax_year`` is the year being computed;
+        it defaults to the table's own year, so a caller that uses one table for
+        the later years of a plan passes each year.
+        """
         if itemized is not None:
             base = itemized
         else:
@@ -183,6 +201,9 @@ class BracketTable:
                 + self.additional_std_deduction_per_senior[fs] * n_seniors
             )
         bonus = self.senior_bonus_deduction_per_senior * n_seniors
+        year = self.year if tax_year is None else tax_year
+        if fs == "married_separate" or year > SENIOR_BONUS_LAST_TAX_YEAR:
+            bonus = 0.0
         threshold, rate = self.senior_bonus_phaseout[fs]
         if bonus > 0.0 and magi > threshold:
             bonus = max(0.0, bonus - (magi - threshold) * rate)
@@ -566,6 +587,8 @@ _ADDITIONAL_STD_65_BY_YEAR: dict[int, dict[FilingStatus, float]] = {
 _SENIOR_BONUS_PHASEOUT: dict[FilingStatus, tuple[float, float]] = {
     "single": (75_000.0, 0.06),
     "married_joint": (150_000.0, 0.06),
+    # Never applied: a married-separate filer gets no bonus (see
+    # ``BracketTable.total_deduction``). The wire form needs every filing status.
     "married_separate": (75_000.0, 0.06),
     "head_of_household": (75_000.0, 0.06),
 }
@@ -648,10 +671,13 @@ class ReferenceTaxTableProvider:
     """Built-in illustrative provider for tests, demos, and keyless public tools.
 
     A request for a year with no registered table gets the newest table before
-    it, whose ``year`` / ``source_year`` says which year was used.
+    it, whose ``year`` / ``source_year`` says which year was used. A federal
+    table requested for a year after ``SENIOR_BONUS_LAST_TAX_YEAR`` carries a
+    senior bonus of zero and says so in its ``table_version``.
     """
 
     def bracket_table(self, year: int) -> BracketTable:
+        bonus_ended = year > SENIOR_BONUS_LAST_TAX_YEAR
         year = _registered_year(
             year,
             _REFERENCE_TAX_TABLE_VERSION_BY_YEAR,
@@ -662,12 +688,13 @@ class ReferenceTaxTableProvider:
             ordinary_brackets=deepcopy(_ORDINARY_BRACKETS_BY_YEAR[year]),
             standard_deduction=dict(_STD_DEDUCTION_BY_YEAR[year]),
             additional_std_deduction_per_senior=dict(_ADDITIONAL_STD_65_BY_YEAR[year]),
-            senior_bonus_deduction_per_senior=6_000.0,
+            senior_bonus_deduction_per_senior=0.0 if bonus_ended else 6_000.0,
             senior_bonus_phaseout=dict(_SENIOR_BONUS_PHASEOUT),
             ltcg_breakpoints=dict(_LTCG_BREAKPOINTS_BY_YEAR[year]),
             niit_threshold=dict(_NIIT_THRESHOLD),
             ss_provisional_thresholds=dict(_SS_PROVISIONAL),
-            table_version=_REFERENCE_TAX_TABLE_VERSION_BY_YEAR[year],
+            table_version=_REFERENCE_TAX_TABLE_VERSION_BY_YEAR[year]
+            + ("-no-senior-bonus" if bonus_ended else ""),
             source=_REFERENCE_TAX_TABLE_SOURCE_BY_YEAR[year],
             last_verified=_REFERENCE_TAX_TABLE_LAST_VERIFIED_BY_YEAR[year],
         )
@@ -1034,6 +1061,7 @@ __all__ = [
     "IrmaaTable",
     "IrmaaTier",
     "ReferenceTaxTableProvider",
+    "SENIOR_BONUS_LAST_TAX_YEAR",
     "StateConversionRule",
     "StateTreatment",
     "TableError",
