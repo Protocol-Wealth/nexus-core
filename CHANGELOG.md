@@ -9,6 +9,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Long-term capital gains are stacked on taxable ordinary income.** The
+  planning tax estimate takes the standard deduction off ordinary income first,
+  lets any unused deduction shelter the gain, and taxes the gain at the
+  0/15/20% rates from where ordinary income ends. A large gain with little
+  other income was previously taxed at 0.
+- **Senior deduction limits.** `BracketTable.total_deduction` gives no senior
+  bonus to `married_separate` filers or for a tax year after 2028, and takes an
+  optional `tax_year` argument. For a year after 2028 the reference provider
+  zeroes the bonus and appends `-no-senior-bonus` to `table_version`.
+- **State rates rechecked for 2026:** North Carolina 3.99%, Mississippi 4%,
+  Ohio 2.75%. The changed rows carry version `v2`. Colorado could not be
+  confirmed and is unchanged.
+- **Tax years after the newest registered table.** State rules and
+  education-vehicle rules now fall back to the newest registered year at or
+  before the request, as the federal tables already did (#348). The year used
+  is reported: `stateTaxTableYear` in the withdrawal and income-layering
+  results, `tableYear` in the education-vehicle result. Result schema ids moved
+  to `income-layering-result-0.1.4` and `education-vehicle-rules-result-0.1.2`
+  (fields added only). Literal `2026` defaults are now `DEFAULT_TAX_YEAR`.
+- **`/health/db` is rate-limited** like any other path. Only `/health` and the
+  MCP transport path are exempt.
+- **Examples run against a server you start yourself.** The four agent examples
+  read `NEXUS_MCP_URL` and default to `http://127.0.0.1:8080/mcp/`;
+  `examples/mcp_server.py` and `examples/README.md` name the `pw-nexus-core`
+  distribution.
+- **Served text no longer sends readers to a hosted demo.** The setup guide
+  (`/mcp-guide`), `/llms.txt` and the landing page describe connecting to a
+  server you run, use relative links, and state no planning-tool count (the
+  list is `GET /api/planning/tools`). The safeguards sentence in
+  `disclaimers.py` and the agent-discovery policy text were reworded; the
+  safeguards sentence now names the identity-field rule as what it is, a fixed
+  list of rejected field names.
+- **Package metadata:** the description is rewritten, the classifier is
+  `Development Status :: 4 - Beta`, the homepage is the GitHub repository, the
+  authors list is the firm entry only, and the `Patent` project URL is removed.
+  These reach PyPI with the next release.
+- `requirements-serve.lock`: three pins moved to releases without known
+  advisories (dnspython 2.9.2, opentelemetry-api 1.45.2, soupsieve 4.1.6).
+
 - `optimize` and `optimize_from_moments` now raise `ValueError` naming a zero-variance asset for `efficient_risk`, even at targets that previously solved.
 
 - **`rmd()` refuses an age above 120.** The Uniform Lifetime Table's last row is
@@ -27,6 +66,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Income layering now reports the assumed long-term capital gain in each year’s taxable withdrawals as `taxableWithdrawalGain`. The result includes the existing 50% assumption as `assumptions.taxableWithdrawalGainFraction`. Tax and withdrawal amounts are unchanged.
 
 ### Added
+
+- `NEXUS_SEC_USER_AGENT` sets the `User-Agent` sent to SEC EDGAR. The default is
+  unchanged.
+- Tax year 2027 federal tables and 2026/2027 IRMAA tiers. Results report the
+  year of the table used (`taxTableYear`, `bracketTableYear`,
+  `tiers_source_year`); `inherited_ira_analysis` reports `taxTableYear` too.
+  (#348)
+- Age-bounded and partially taxable income streams in the cash-flow projection
+  and income layering. (#354)
+- `monte_carlo_decumulation` accepts a `household` scope (`household.v1`): one
+  or two anonymous people, benefit windows, and one spending schedule
+  (#365), with an optional `annualContribution` before spending starts (#366).
+- `risk_based_guardrails`: a `fitzpatrick_tharp` preset and a minimum-change
+  (anti-whipsaw) rule; a `spendingCurve` input with a `blanchett_smile` option.
+  (#368)
+- Drawdown recovery in the risk metrics (`maxDrawdownRecoveryPeriods`), and the `tax_location_scorecard` and
+  `tax_aware_trim_preview` planning tools. (#369)
 
 - Expose the existing two-worker Social Security illustration and both survivor
   cases through the planning calculation gateway.
@@ -76,6 +132,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A MAGI exactly on a middle IRMAA tier floor is placed in the tier below; only
+  the top tier includes its floor. (#349)
+- The single-person `monte_carlo_decumulation` call applies the
+  `annualContribution` it accepts, and refuses a negative, non-finite or
+  out-of-range value. (#367)
+
 - A decreasing `solve_monotone` / `solve_integer_monotone` search that still
   meets the target at the upper bound is no longer reported as `feasible=True`
   with `solved_value=hi`. It returns `feasible=False` and `bound_hit=True`, so
@@ -91,6 +153,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - A whole-number planning field, required (such as `age` or `year`) or
   optional (such as `birthYear`), sent as JSON `Infinity`, `-Infinity` or
   `NaN` now returns 400 naming the field, instead of 500 or an unnamed error.
+
+### Removed
+
+- **FinancePy** from the `pricing` extra. It is licensed GPL-3.0-or-later, not
+  MIT as the credits said, and no code here imported it. It is also removed
+  from NOTICE, THIRD_PARTY_LICENSES.md, the README and `docs/attribution.md`.
+  (#373)
+- Eleven empty packages (`nexus_core.ai.llm`, `ai.research`, `compliance`,
+  `compliance.ofac`, `compliance.xbrl`, `engine.risk`, `planning`,
+  `planning.backtest`, `planning.monte_carlo`, `rebalancing`,
+  `rebalancing.tlh`) and the extras that only served them (`risk`, `backtest`,
+  `compliance`).
+- Internal working files: `NEXT-STEPS.md`, `VALIDATION.md`, `AUDIT.md`,
+  `docs/STOCK-RESEARCH-ENHANCEMENT.md` and `docs/PATENT.md`.
+
+### Documentation
+
+- README rewritten: what the project is, how to install and run it yourself,
+  what is tested, the full configuration table (including `iam` access mode),
+  and credits limited to libraries the code imports.
+- NOTICE, THIRD_PARTY_LICENSES.md and `docs/attribution.md` now list only
+  declared dependencies, each with the license its own metadata reports, and
+  say which extras install libraries that no module imports. Projects that only
+  informed a design are under "Prior art we learned from (not dependencies)".
+- Patent wording is one statement, "Patent pending (provisional applications
+  filed)", in the README, the package docstring and the landing-page footer;
+  PATENTS carries the non-assertion pledge.
+- `docs/ARCHITECTURE.md` lists the eight scoring checks as the code defines
+  them, names `GET /api/regime/history`, and no longer carries a cloud project
+  id. DEPLOY.md says it describes the firm's own deployment.
+- SECURITY.md commits to no response or fix time.
+- Source docstrings no longer name private repositories or file paths.
 
 ## [1.0.3] - 2026-10-29
 
@@ -240,6 +334,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Contractor at Protocol Wealth, summer 2026. See `CONTRIBUTORS.md`.
 
 ## [1.0.2] - 2026-07-25
+
+This section also covers everything tagged v1.0.0 and v1.0.1, which had no
+changelog sections. v1.0.2 was not uploaded to PyPI; 1.0.3 is the first PyPI
+release.
 
 ### PyPI distribution
 
@@ -1612,5 +1710,6 @@ neither ran in CI). Deployed at `nexus-core-00040`.
 
 - Initial public release of docs
 
+[Unreleased]: https://github.com/Protocol-Wealth/nexus-core/compare/v1.0.3...HEAD
 [1.0.3]: https://github.com/Protocol-Wealth/nexus-core/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/Protocol-Wealth/nexus-core/compare/v1.0.1...v1.0.2
