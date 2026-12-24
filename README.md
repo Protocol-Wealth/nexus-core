@@ -6,9 +6,9 @@
 Nexus Core is an open-source Python library and self-hostable web service for
 financial calculations: a macro regime classifier, an eight-check company
 scoring method, option pricing, liquidity-pool math, retirement-planning math,
-and cost-basis accounting for digital assets. It serves them as a REST API and
-as Model Context Protocol (MCP) tools, the standard that lets AI assistants
-call outside tools.
+and cost-basis accounting for digital assets. The HTTP API covers regime, scoring,
+planning, accounting and stored histories. A local Model Context Protocol
+(MCP) server lets assistants call tools over stdio.
 
 It is for developers and advisers who want to read, run, or adapt the
 calculations.
@@ -50,7 +50,7 @@ The PyPI distribution is `pw-nexus-core`. The bare `nexus-core` name on PyPI is
 an unrelated project that Protocol Wealth does not maintain.
 
 ```bash
-pip install "pw-nexus-core[serve]"     # the HTTP API and MCP-over-HTTP server
+pip install "pw-nexus-core[serve]"     # the HTTP API and local MCP tools
 pip install "pw-nexus-core[mcp]"       # the local stdio MCP server
 pip install pw-nexus-core              # core only: regime and scoring
 ```
@@ -83,7 +83,7 @@ Run the service and call it:
 
 ```bash
 pip install "pw-nexus-core[serve]"
-nexus-core serve     # HTTP API and MCP-over-HTTP on port 8080 (binds 0.0.0.0; set HOST to change)
+nexus-core serve     # HTTP API on port 8080 (binds 0.0.0.0; set HOST to change)
 
 curl http://127.0.0.1:8080/health
 curl http://127.0.0.1:8080/api/regime              # current macro regime
@@ -95,9 +95,6 @@ curl -X POST http://127.0.0.1:8080/api/planning/tools/glide_path \
   -d '{"currentAge": 40, "retirementAge": 65, "horizonAge": 95,
        "startEquityWeight": 0.8, "endEquityWeight": 0.4, "shape": "linear"}'
 ```
-
-Interactive API docs are at `/docs`, and a setup guide for MCP clients is at
-`/mcp-guide`, both on the server you run.
 
 The other two commands:
 
@@ -129,8 +126,8 @@ Any MCP client can connect to a server you run. For a client that reads a
 {
   "mcpServers": {
     "nexus-core": {
-      "type": "http",
-      "url": "http://127.0.0.1:8080/mcp/"
+      "command": "nexus-core",
+      "args": ["mcp"]
     }
   }
 }
@@ -150,112 +147,27 @@ when its provider key is absent.
 
 ## API
 
-
 | Endpoint | Description |
 |----------|-------------|
-| `GET /` | Landing page |
-| `GET /health` | Liveness probe (exempt from the rate limit) |
-| `GET /health/db` | Database connectivity probe (rate-limited) |
-| `GET /docs` | Interactive OpenAPI / Swagger UI |
-| `GET /mcp-guide` · `GET /llms.txt` | MCP client setup guide · agent site map (llmstxt.org) |
-| `GET /.well-known/security.txt` | RFC 9116 disclosure pointer |
-| `GET /api/usage` | Provider usage / quota report |
-| `POST /mcp` | Model Context Protocol over HTTP (FastMCP; also available over stdio). The `full` profile registers the research tools, `health` / `describe` / `get_quotes`, the planning tools and four accounting tools; the `demo` profile registers only closed-world calculation tools. Call `tools/list` for the current set. All tools are read-only |
-| `GET /api/planning/tools` · `POST /api/planning/tools/{id}` | Planning JSON gateway (PII-free). `GET` returns the contract version and the current tool list; the registry is `src/nexus_core/app/planning/tools.py`. Legacy `/mcp/tools` aliases remain for compatibility |
-| `GET /api/accounting/tools` · `POST /api/accounting/tools/{id}` | REST accounting gateway: `describe`, `price_history`, `decode_onchain_events`, `compute_cost_basis` and `onchain_pnl_report`. `GET` returns the contract version. The four calculation handlers are also registered as MCP tools in the `full` profile |
-
-
-| Endpoint | Description |
-|----------|-------------|
+| `GET /health` | Liveness probe |
+| `GET /health/db` | Database connectivity probe |
+| `GET /api/planning/tools` · `POST /api/planning/tools/{id}` | Planning JSON gateway (PII-free). `GET` returns the contract version and the current tool list; the registry is `src/nexus_core/app/planning/tools.py`. |
+| `GET /api/accounting/tools` · `POST /api/accounting/tools/{id}` | REST accounting gateway: `describe`, `price_history`, `decode_onchain_events`, `compute_cost_basis` and `onchain_pnl_report`. `GET` returns the contract version. The four calculation handlers are also registered as local MCP tools |
 | `GET /api/regime` | Macro regime classification |
 | `GET /api/regime/signals` | Raw regime signal readings |
 | `GET /api/regime/history` | Stored daily regime classifications (`503` without `DATABASE_URL`) |
 | `GET /api/score/{ticker}` | Eight-check durability score (SEC EDGAR fundamentals) |
-| `GET /api/layer/{ticker}` | Durability-layer classification (L1..L7) + display name, horizon, λ ceiling, per-regime weights, and the rule that decided it |
-| `GET /api/layers` | The published 7-layer durability stack (names, horizons, λ ceilings, regime weights) |
-
-### Market & Economic Data
-
-| Endpoint | Description |
-|----------|-------------|
-| `GET /api/market/quote/{symbol}` | Latest quote (yfinance/MBOUM/MarketStack/CoinGecko composite) |
-| `GET /api/market/history/{symbol}` | OHLCV price history |
-| `GET /api/economic/{series_id}` | FRED economic series |
-
-### Options (educational)
-
-| Endpoint | Description |
-|----------|-------------|
-| `GET /api/options/price` | Black-Scholes price + Greeks |
-| `GET /api/options/overlay/covered-call` | Covered-call overlay illustration |
-| `GET /api/options/overlay/cash-secured-put` | Cash-secured-put overlay illustration |
-| `GET /api/options/overlay/collar` | Protective-collar overlay illustration |
-| `POST /api/options/overlay/collar-screen` | Batch equity collar screen (≤25 positions; dividend-aware theoretical pricing) |
-| `POST /api/options/overlay/collar-book` | Multi-name collar book assembly (≤50 pre-screened candidates; whole-contract sizing, position/sector caps; optional executable-fill haircut from bid-side call / ask-side put) — advisor research worksheet, no orders |
-| `GET /api/options/equity/{symbol}/expirations` | Listed equity option expirations by bucket (weekly/monthly; MBOUM-backed, 503 without key) |
-| `GET /api/options/equity/{symbol}/chain?expiration=` | Normalized single-expiration equity option chain — bid/ask, OI, IV, delta (expiration required) |
-| `GET /api/options/crypto/currencies` | Crypto option underliers + settlement model (Deribit) |
-| `GET /api/options/crypto/{currency}/instruments` | Deribit crypto options — BTC/ETH (inverse) + SOL/XRP/TRX/AVAX (USDC-linear) |
-| `GET /api/options/crypto/instrument/{instrument_name}` | Deribit crypto option detail |
-| `GET /api/options/crypto/{currency}/protective-put` | Settlement-aware protective-put floor (cost of protection) |
-| `GET /api/options/crypto/{currency}/collar` | Settlement-aware protective collar (put floor + financing call) |
-| `GET /api/options/crypto/{currency}/covered-call` | Settlement-aware covered-call overwrite illustration (coin yield) |
-| `GET /api/options/crypto/{currency}/covered-call-chain` | Rank live OTM calls by annualized covered-call yield |
-| `GET /api/options/crypto/{currency}/regime-overwrite` | Covered-call strike tilted by the current macro regime |
-| `GET /api/options/crypto/{currency}/iv-term-structure` | Near-ATM implied-vol curve across tenors (which expiry pays richest) |
-| `GET /api/options/crypto/{currency}/vol-skew` | Call-side IV + vega by strike (which strike is richest to write) |
-| `POST /api/options/crypto/{currency}/ladder` | Calendar/strike covered-call ladder (coverage, blended yield) |
-| `POST /api/options/crypto/{currency}/roll` | Roll a short call (up/out net-credit economics) |
-| `POST /api/options/crypto/{currency}/book/mtm` | Mark an options book + aggregate Greeks |
-| `POST /api/options/crypto/{currency}/book/scenario` | Spot×IV stress grid + assignment flags |
-
-### On-Chain & DeFi
-
-| Endpoint | Description |
-|----------|-------------|
-| `GET /api/wallet/{address}` | Anonymous EVM wallet balance (DeBank) |
-| `GET /api/chain/chains` | Supported chains |
-| `GET /api/chain/balance/{chain}/{address}` | Multi-chain native balance (Tatum) |
-| `GET /api/chain/native/{address}` | Native balance lookup |
-| `GET /api/vaults` | DeFi vault discovery (vaults.fyi v2) |
-| `GET /api/vaults/chains` | Vault-supported chains |
-| `GET /api/solana/price/{mint}` | Solana SPL token USD price (Jupiter, keyless) |
-| `GET /api/solana/prices?mints=` | Batch Solana SPL token USD prices (Jupiter, keyless) |
-| `GET /api/accounting/tools` | Accounting contract/tool discovery for de-identified onchain analysis |
-| `POST /api/accounting/tools/{tool_id}` | Historical pricing, event decoding, FIFO cost basis, and realized-PnL calculations over opaque references |
-
-### LP Analytics (Uniswap V3 + Aerodrome Slipstream)
-
-| Endpoint | Description |
-|----------|-------------|
-| `GET /api/lp/chains` | Chains/versions with LP analytics |
-| `GET /api/lp/uniswap-v3/{chain}/positions?owner=` | Open Uniswap V3 positions owned by a public EVM address (token units, no USD valuation) |
-| `GET /api/lp/uniswap-v3/{chain}/{token_id}/analytics` | Position value, in-range status, exact impermanent-loss-vs-HODL, fee-APR estimate, uncollected fees, Merkl reward APR → total APR (USD prices required as query params) |
-| `GET /api/lp/uniswap-v3/{chain}/{token_id}/vs-benchmark` | Position return vs. hold-strategy benchmark returns over a window (USD prices required as query params) |
-| `GET /api/lp/aerodrome/{token_id}/analytics` | Aerodrome Slipstream position on **Base**, read on-chain (RPC) — value, in-range, token amounts, uncollected fees (USD prices required as query params). IL, fee APR, and AERO gauge APR are not available in on-chain-only mode (reported null/zero) |
-
-Supported chains (Uniswap V3): **ethereum, base, optimism, polygon**. (Arbitrum's published subgraph uses an incompatible schema and is not supported.) Aerodrome Slipstream — a Uniswap-V3 CLMM sibling — is read directly on-chain on Base, so the same pure engine drives it with no subgraph dependency.
-
-### Benchmarks
-
-| Endpoint | Description |
-|----------|-------------|
-| `GET /api/benchmarks` | Base-100 buy-and-hold benchmark returns (BTC/ETH/SOL + ETH-USDC 50/50,60/40,70/30 + ETH-BTC 50/50) |
-| `GET /api/benchmarks/series?days=` | On-demand series from CoinGecko |
 | `GET /api/benchmarks/history?days=` | Series from persisted daily snapshots |
 
 ## Architecture
 
 ```
 MCP Client (Claude, GPT, Gemini)  /  REST clients
-    │ JSON-RPC over HTTP          │ HTTP
+    │ JSON-RPC over stdio          │ HTTP
     ▼                             ▼
 Nexus Core (FastAPI + FastMCP)
 ├── Regime Engine (engine/regime)
 │   ├── Core signals: Gold/SPX vs 200WMA, real rates, DXY, VIX, credit spreads (BBB OAS)
-
-## Architecture
-
 │   └── 5 regime states (Growth, Transition, Hard Asset, Deflation, Repression)
 ├── Scoring (engine/scoring/emf)
 │   └── 8-check durability scoring + confidence tiers (SEC EDGAR fundamentals)
@@ -309,29 +221,25 @@ service runs without any of them, with reduced data coverage.
 | Variable | Effect |
 |----------|--------|
 | `HOST` · `PORT` | Bind address and port for `nexus-core serve` (defaults `0.0.0.0` and `8080`) |
-| `FRED_API_KEY` | Enables `/api/economic/*` and the macro signals for `/api/regime` |
-| `MBOUM_API_KEY` | Adds MBOUM as a market-data fallback and enables the equity option routes |
+| `FRED_API_KEY` | Enables macro signals for `/api/regime` |
+| `MBOUM_API_KEY` | Adds MBOUM as a market-data fallback and enables local equity option tools |
 | `MARKETSTACK_API_KEY` | Adds MarketStack as a market-data fallback |
 | `COINGECKO_API_KEY` | Raises CoinGecko rate limits (works keyless too) |
 | `EIA_API_KEY` | EIA energy and commodity macro data |
 | `BEA_API_KEY` | Bureau of Economic Analysis macro data |
-| `DEBANK_API_KEY` | Enables `/api/wallet` (DeBank) |
-| `TATUM_API_KEY` | Enables `/api/chain` and LP uncollected-fee lookups |
-| `VAULTSFYI_API_KEY` | Enables `/api/vaults` (vaults.fyi) |
-| `THEGRAPH_API_KEY` | Enables `/api/lp` (The Graph) |
+| `DEBANK_API_KEY` | Enables library wallet reads (DeBank) |
+| `TATUM_API_KEY` | Enables library chain reads and LP uncollected-fee lookups |
+| `VAULTSFYI_API_KEY` | Enables library vault discovery (vaults.fyi) |
+| `THEGRAPH_API_KEY` | Enables library LP analytics (The Graph) |
 | `NEXUS_SEC_USER_AGENT` | The `User-Agent` sent to SEC EDGAR. Set it to your own contact string; the default names Protocol Wealth |
 | `DATABASE_URL` | Persistence, `/api/benchmarks/history` and `/api/regime/history` (`503` when unset) |
 | `UPSTASH_REDIS_REST_URL` · `UPSTASH_REDIS_REST_TOKEN` | Read only by the `UpstashCache` helper in `src/nexus_core/data/cache.py`, which the service does not use yet |
-| `MCP_OAUTH_SIGNING_KEY` | Enables stateless OAuth for remote MCP clients; omit it to leave `/mcp` open |
-| `NEXUS_MCP_CLIENT_SECRETS` | Comma-separated secrets (or `sha256:<hex>` digests) for the OAuth `client_credentials` grant; unset turns that grant off |
-| `NEXUS_PUBLIC_MCP_PROFILE` | `full` (default) or `demo`; `demo` limits `/mcp` to closed-world calculation tools |
-| `NEXUS_ACCESS_MODE` | `public` (default), `restricted` or `iam`. `restricted` requires a service key on `/api/*` and the planning gateway paths. `iam` requires a Google-signed ID token from an allow-listed service account on every path except `/health` |
+| `NEXUS_ACCESS_MODE` | `public` (default), `restricted` or `iam`. `restricted` requires a service key on `/api/*` and `/health/db`. `iam` requires a Google-signed ID token from an allow-listed service account on every path except `/health` |
 | `NEXUS_API_KEYS` | For `restricted` mode: comma-separated raw service keys (at least 32 characters) or `sha256:<64 hex digits>` digests. An empty or invalid value fails at startup |
 | `NEXUS_IAM_AUDIENCE` · `NEXUS_IAM_ALLOWED_EMAILS` | For `iam` mode: the expected token audience and the comma-separated service-account emails allowed to call. Both are required in that mode |
-| `NEXUS_RATE_LIMIT_PER_MIN` | Per-IP request budget (default `60`). `/health` and the MCP transport path are exempt |
-| `NEXUS_CORS_ORIGINS` | Comma-separated CORS allow-list (default `*`) |
 
-A browser application should call its own backend, so a service key never
+In restricted and IAM modes accounting requests also need a UUID in
+`X-PW-Audit-Id`. A browser application should call its own backend, so a service key never
 reaches the browser.
 
 ## Documentation

@@ -21,13 +21,12 @@ consumers remain responsible for authenticated client linkage, exact-artifact
 provenance, books-and-records retention, and delivery controls; later partner
 review is evidence and does not change calculation readiness.
 
-## Transport Profiles
+## Transports
 
 Restricted REST exposes contract discovery plus all handlers at
-`/api/accounting/tools`. Native MCP full mode reuses the same handler registry
+`/api/accounting/tools`. Local stdio MCP reuses the same handler registry
 for `price_history`, `decode_onchain_events`, `compute_cost_basis`, and
-`onchain_pnl_report`. The HTTP application injects the same configured price
-historian into REST and MCP, so pricing readiness cannot diverge by transport.
+`onchain_pnl_report`. Both transports use the same historian factory.
 
 Native MCP keeps its existing top-level `describe` tool. Accounting's internal
 `describe` handler is not registered under a second or colliding name; the
@@ -36,10 +35,7 @@ top-level response reports an `accounting` category and accounting contract
 input failures to MCP `ToolError`, and adds the same contract/disclaimer envelope
 as REST.
 
-With `NEXUS_PUBLIC_MCP_PROFILE=demo`, MCP construction returns before the
-accounting registry or historian is attached to MCP, so none of the accounting
-tools are registered in that profile. Full-profile registration
-remains read-only and does not move identity, private ingestion, persistence,
+Registration remains read-only and does not move identity, private ingestion, persistence,
 approvals, or statement release into this repository.
 
 ## Numeric Envelope

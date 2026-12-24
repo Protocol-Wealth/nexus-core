@@ -80,7 +80,7 @@ def _route_endpoint(path: str) -> Any:
 
 
 def _list_gateway_tools() -> dict[str, Any]:
-    endpoint = _route_endpoint("/mcp/tools")
+    endpoint = _route_endpoint("/api/planning/tools")
     return endpoint()
 
 
@@ -93,7 +93,7 @@ class _JsonRequest:
 
 
 def _call_gateway_tool(tool_id: str, payload: dict[str, Any]) -> JSONResponse | PlainTextResponse:
-    endpoint = _route_endpoint("/mcp/tools/{tool_id}")
+    endpoint = _route_endpoint("/api/planning/tools/{tool_id}")
     return asyncio.run(endpoint(tool_id, _JsonRequest(payload)))
 
 
@@ -142,7 +142,7 @@ def test_planning_input_error_response_uses_public_message(
         market=_FakeMarket(), regime_engine=_FakeRegimeEngine()
     )
     endpoint = next(
-        route.endpoint for route in router.routes if route.path == "/mcp/tools/{tool_id}"
+        route.endpoint for route in router.routes if route.path == "/api/planning/tools/{tool_id}"
     )
 
     response = asyncio.run(endpoint("bad_input", _Request()))
@@ -170,7 +170,7 @@ def test_internal_engine_error_logs_without_traceback(
         market=_FakeMarket(), regime_engine=_FakeRegimeEngine()
     )
     endpoint = next(
-        route.endpoint for route in router.routes if route.path == "/mcp/tools/{tool_id}"
+        route.endpoint for route in router.routes if route.path == "/api/planning/tools/{tool_id}"
     )
 
     with caplog.at_level(logging.WARNING, logger=planning_gateway.__name__):
@@ -197,7 +197,7 @@ _GLIDE: dict[str, Any] = {
 
 
 def test_glide_path_happy_path() -> None:
-    r = _client().post("/mcp/tools/glide_path", json=_GLIDE)
+    r = _client().post("/api/planning/tools/glide_path", json=_GLIDE)
     assert r.status_code == 200
     body = r.json()
     assert body["contractVersion"] == CONTRACT_VERSION
@@ -209,7 +209,7 @@ def test_glide_path_happy_path() -> None:
 
 def test_planning_response_carries_disclaimer() -> None:
     # Every planning result must carry the educational/not-a-projection disclaimer.
-    body = _client().post("/mcp/tools/glide_path", json=_GLIDE).json()
+    body = _client().post("/api/planning/tools/glide_path", json=_GLIDE).json()
     disclaimer = body["disclaimer"].lower()
     assert "not investment, tax, legal, or financial advice" in disclaimer
     assert "not predictions" in disclaimer  # MC variant: illustrative, not a forecast
@@ -306,7 +306,9 @@ def test_monte_carlo_replays_returned_seed(monkeypatch: pytest.MonkeyPatch) -> N
     payload = {k: v for k, v in _MC_PAYLOAD.items() if k != "seed"}
 
     def run(**overrides: int) -> dict[str, Any]:
-        response = client.post("/mcp/tools/monte_carlo_decumulation", json=payload | overrides)
+        response = client.post(
+            "/api/planning/tools/monte_carlo_decumulation", json=payload | overrides
+        )
         assert response.status_code == 200
         return dict(response.json())
 
@@ -319,7 +321,7 @@ def test_monte_carlo_replays_returned_seed(monkeypatch: pytest.MonkeyPatch) -> N
 def test_monte_carlo_default_scenario_non_degenerate() -> None:
     # §5.2 default with retirementAge 65 (accumulate 45→65, then decumulate):
     # a plausible, non-degenerate result.
-    r = _client().post("/mcp/tools/monte_carlo_decumulation", json=_MC_PAYLOAD)
+    r = _client().post("/api/planning/tools/monte_carlo_decumulation", json=_MC_PAYLOAD)
     assert r.status_code == 200
     body = r.json()
     assert body["contractVersion"] == CONTRACT_VERSION
@@ -548,11 +550,13 @@ def test_monte_carlo_goal_outside_horizon_returns_400() -> None:
 
 def test_monte_carlo_retirement_age_lifts_success() -> None:
     # Accumulating until 65 must beat withdrawing from 45 (the no-retirementAge case).
-    with_ret = _client().post("/mcp/tools/monte_carlo_decumulation", json=_MC_PAYLOAD).json()
+    with_ret = (
+        _client().post("/api/planning/tools/monte_carlo_decumulation", json=_MC_PAYLOAD).json()
+    )
     no_ret = (
         _client()
         .post(
-            "/mcp/tools/monte_carlo_decumulation",
+            "/api/planning/tools/monte_carlo_decumulation",
             json={k: v for k, v in _MC_PAYLOAD.items() if k != "retirementAge"},
         )
         .json()
@@ -561,14 +565,15 @@ def test_monte_carlo_retirement_age_lifts_success() -> None:
 
 
 def test_monte_carlo_deterministic() -> None:
-    a = _client().post("/mcp/tools/monte_carlo_decumulation", json=_MC_PAYLOAD).json()
-    b = _client().post("/mcp/tools/monte_carlo_decumulation", json=_MC_PAYLOAD).json()
+    a = _client().post("/api/planning/tools/monte_carlo_decumulation", json=_MC_PAYLOAD).json()
+    b = _client().post("/api/planning/tools/monte_carlo_decumulation", json=_MC_PAYLOAD).json()
     assert a == b  # same payload + seed ⇒ identical
 
 
 def test_monte_carlo_pathcachekey_reuse_not_an_error() -> None:
     r = _client().post(
-        "/mcp/tools/monte_carlo_decumulation", json={**_MC_PAYLOAD, "pathCacheKey": "emf-v1-777"}
+        "/api/planning/tools/monte_carlo_decumulation",
+        json={**_MC_PAYLOAD, "pathCacheKey": "emf-v1-777"},
     )
     assert r.status_code == 200  # reuses seed 777; a stale/unknown key is never an error
 
@@ -584,14 +589,15 @@ def test_monte_carlo_bad_allocation_returns_400() -> None:
             }
         ],
     }
-    r = _client().post("/mcp/tools/monte_carlo_decumulation", json=bad)
+    r = _client().post("/api/planning/tools/monte_carlo_decumulation", json=bad)
     assert r.status_code == 400
     assert "sums to" in r.text
 
 
 def test_monte_carlo_unknown_model_returns_400() -> None:
     r = _client().post(
-        "/mcp/tools/monte_carlo_decumulation", json={**_MC_PAYLOAD, "returnModel": "crystal_ball"}
+        "/api/planning/tools/monte_carlo_decumulation",
+        json={**_MC_PAYLOAD, "returnModel": "crystal_ball"},
     )
     assert r.status_code == 400
 
@@ -608,7 +614,7 @@ def test_monte_carlo_invalid_spend_schedule_returns_400() -> None:
 def test_monte_carlo_guardrails_end_to_end() -> None:
     # A guardrails request returns the dynamic-withdrawal fields end-to-end.
     r = _client().post(
-        "/mcp/tools/monte_carlo_decumulation",
+        "/api/planning/tools/monte_carlo_decumulation",
         json={**_MC_PAYLOAD, "guardrails": {"rule": "guyton_klinger"}},
     )
     assert r.status_code == 200
@@ -627,7 +633,7 @@ def test_monte_carlo_guardrails_end_to_end() -> None:
 
 
 def test_monte_carlo_without_guardrails_omits_the_dynamic_fields() -> None:
-    body = _client().post("/mcp/tools/monte_carlo_decumulation", json=_MC_PAYLOAD).json()
+    body = _client().post("/api/planning/tools/monte_carlo_decumulation", json=_MC_PAYLOAD).json()
     assert "withdrawalRule" not in body
     assert "spendingByYear" not in body
 
@@ -663,7 +669,7 @@ def test_monte_carlo_too_many_asset_classes_returns_400() -> None:
         for i in range(65)  # > _MAX_ASSET_CLASSES (64)
     ]
     r = _client().post(
-        "/mcp/tools/monte_carlo_decumulation",
+        "/api/planning/tools/monte_carlo_decumulation",
         json={**_MC_PAYLOAD, "assetClasses": too_many},
     )
     assert r.status_code == 400
@@ -672,7 +678,7 @@ def test_monte_carlo_too_many_asset_classes_returns_400() -> None:
 
 def test_regime_return_generator_live_regime_and_matrix() -> None:
     r = _client().post(
-        "/mcp/tools/regime_return_generator",
+        "/api/planning/tools/regime_return_generator",
         json={
             "contractVersion": "0.1.0",
             "assetClasses": [
@@ -705,7 +711,7 @@ def test_regime_return_generator_live_regime_and_matrix() -> None:
 
 def test_regime_return_generator_requires_lambda() -> None:
     r = _client().post(
-        "/mcp/tools/regime_return_generator",
+        "/api/planning/tools/regime_return_generator",
         json={
             "assetClasses": [
                 {
@@ -724,7 +730,7 @@ def test_regime_return_generator_requires_lambda() -> None:
 
 def test_tax_aware_withdrawal_happy_path() -> None:
     r = _client().post(
-        "/mcp/tools/tax_aware_withdrawal",
+        "/api/planning/tools/tax_aware_withdrawal",
         json={
             "contractVersion": "0.1.0",
             "year": 2026,
@@ -747,7 +753,7 @@ def test_tax_aware_withdrawal_happy_path() -> None:
 
 def test_tax_aware_withdrawal_accepts_birth_year_policy() -> None:
     r = _client().post(
-        "/mcp/tools/tax_aware_withdrawal",
+        "/api/planning/tools/tax_aware_withdrawal",
         json={
             "contractVersion": "0.1.0",
             "year": 2026,
@@ -771,7 +777,7 @@ def test_tax_aware_withdrawal_accepts_birth_year_policy() -> None:
 
 def test_tax_aware_withdrawal_infeasible_returns_422() -> None:
     r = _client().post(
-        "/mcp/tools/tax_aware_withdrawal",
+        "/api/planning/tools/tax_aware_withdrawal",
         json={
             "year": 2026,
             "filingStatus": "single",
@@ -786,7 +792,7 @@ def test_tax_aware_withdrawal_infeasible_returns_422() -> None:
 
 def test_correlation_matrix_happy_path() -> None:
     r = _client().post(
-        "/mcp/tools/correlation_matrix",
+        "/api/planning/tools/correlation_matrix",
         json={
             "contractVersion": "0.1.0",
             "assetClassIds": ["us_equity", "us_bonds"],
@@ -807,7 +813,7 @@ def test_correlation_matrix_happy_path() -> None:
 
 def test_correlation_matrix_unknown_asset_422() -> None:
     r = _client().post(
-        "/mcp/tools/correlation_matrix",
+        "/api/planning/tools/correlation_matrix",
         json={"assetClassIds": ["unobtanium"], "shrinkage": False},
     )
     assert r.status_code == 422
@@ -816,7 +822,7 @@ def test_correlation_matrix_unknown_asset_422() -> None:
 
 def test_correlation_matrix_bad_lookback_400() -> None:
     r = _client().post(
-        "/mcp/tools/correlation_matrix",
+        "/api/planning/tools/correlation_matrix",
         json={"assetClassIds": ["us_equity"], "lookbackDays": 5},
     )
     assert r.status_code == 400
@@ -824,13 +830,13 @@ def test_correlation_matrix_bad_lookback_400() -> None:
 
 
 def test_unknown_tool_returns_404() -> None:
-    r = _client().post("/mcp/tools/not_a_real_planning_tool", json=_GLIDE)
+    r = _client().post("/api/planning/tools/not_a_real_planning_tool", json=_GLIDE)
     assert r.status_code == 404
     assert "unknown tool" in r.text
 
 
 def test_identity_field_rejected_400() -> None:
-    r = _client().post("/mcp/tools/glide_path", json={**_GLIDE, "email": "a@b.com"})
+    r = _client().post("/api/planning/tools/glide_path", json={**_GLIDE, "email": "a@b.com"})
     assert r.status_code == 400
     assert "identity" in r.text.lower()
 
@@ -848,7 +854,7 @@ _ROTH: dict[str, Any] = {
 
 
 def test_roth_conversion_happy_path() -> None:
-    r = _client().post("/mcp/tools/roth_conversion", json=_ROTH)
+    r = _client().post("/api/planning/tools/roth_conversion", json=_ROTH)
     assert r.status_code == 200
     body = r.json()
     assert body["contractVersion"] == CONTRACT_VERSION
@@ -860,7 +866,9 @@ def test_roth_conversion_happy_path() -> None:
 
 
 def test_roth_conversion_bad_filing_status_400() -> None:
-    r = _client().post("/mcp/tools/roth_conversion", json={**_ROTH, "filingStatus": "martian"})
+    r = _client().post(
+        "/api/planning/tools/roth_conversion", json={**_ROTH, "filingStatus": "martian"}
+    )
     assert r.status_code == 400
     assert "filingStatus" in r.text
 
@@ -874,7 +882,7 @@ _SOR: dict[str, Any] = {
 
 
 def test_sequence_of_returns_stress_happy_path() -> None:
-    r = _client().post("/mcp/tools/sequence_of_returns_stress", json=_SOR)
+    r = _client().post("/api/planning/tools/sequence_of_returns_stress", json=_SOR)
     assert r.status_code == 200
     body = r.json()
     assert body["contractVersion"] == CONTRACT_VERSION
@@ -886,7 +894,7 @@ def test_sequence_of_returns_stress_happy_path() -> None:
 
 def test_sequence_of_returns_stress_length_mismatch_400() -> None:
     r = _client().post(
-        "/mcp/tools/sequence_of_returns_stress",
+        "/api/planning/tools/sequence_of_returns_stress",
         json={**_SOR, "annualReturns": [0.5]},
     )
     assert r.status_code == 400
@@ -895,32 +903,32 @@ def test_sequence_of_returns_stress_length_mismatch_400() -> None:
 
 def test_nested_identity_field_rejected_400() -> None:
     body = {**_GLIDE, "accounts": [{"type": "roth", "owner": {"firstName": "X"}}]}
-    r = _client().post("/mcp/tools/glide_path", json=body)
+    r = _client().post("/api/planning/tools/glide_path", json=body)
     assert r.status_code == 400
     assert "firstName" in r.text
 
 
 def test_invalid_shape_returns_400() -> None:
-    r = _client().post("/mcp/tools/glide_path", json={**_GLIDE, "shape": "spiral"})
+    r = _client().post("/api/planning/tools/glide_path", json={**_GLIDE, "shape": "spiral"})
     assert r.status_code == 400
     assert "shape" in r.text
 
 
 def test_missing_field_returns_400_naming_the_field() -> None:
     incomplete = {k: v for k, v in _GLIDE.items() if k != "horizonAge"}
-    r = _client().post("/mcp/tools/glide_path", json=incomplete)
+    r = _client().post("/api/planning/tools/glide_path", json=incomplete)
     assert r.status_code == 400
     assert "horizonAge" in r.text
 
 
 def test_invalid_age_order_returns_400() -> None:
-    r = _client().post("/mcp/tools/glide_path", json={**_GLIDE, "currentAge": 70})
+    r = _client().post("/api/planning/tools/glide_path", json={**_GLIDE, "currentAge": 70})
     assert r.status_code == 400
 
 
 def test_non_json_body_returns_400() -> None:
     r = _client().post(
-        "/mcp/tools/glide_path",
+        "/api/planning/tools/glide_path",
         content="not json",
         headers={"content-type": "application/json"},
     )
@@ -929,7 +937,7 @@ def test_non_json_body_returns_400() -> None:
 
 def test_cors_preflight_allows_custom_pw_headers() -> None:
     r = _client(cors=True).options(
-        "/mcp/tools/glide_path",
+        "/api/planning/tools/glide_path",
         headers={
             "Origin": "https://pwplan.example",
             "Access-Control-Request-Method": "POST",
@@ -943,7 +951,7 @@ def test_cors_preflight_allows_custom_pw_headers() -> None:
 
 def test_rmd_happy_path() -> None:
     r = _client().post(
-        "/mcp/tools/rmd", json={"contractVersion": "0.1.0", "age": 73, "balance": 500_000}
+        "/api/planning/tools/rmd", json={"contractVersion": "0.1.0", "age": 73, "balance": 500_000}
     )
     assert r.status_code == 200
     body = r.json()
@@ -956,7 +964,7 @@ def test_rmd_happy_path() -> None:
 
 def test_rmd_accepts_birth_year_policy() -> None:
     r = _client().post(
-        "/mcp/tools/rmd",
+        "/api/planning/tools/rmd",
         json={
             "contractVersion": "0.1.0",
             "age": 73,
@@ -976,7 +984,7 @@ def test_rmd_non_finite_birth_year_400(bad: str) -> None:
     # Python's json accepts these tokens; a whole-number field must refuse
     # them with a 400, not let int() raise OverflowError into a 500.
     r = _client().post(
-        "/mcp/tools/rmd",
+        "/api/planning/tools/rmd",
         content='{"contractVersion": "0.1.0", "age": 73, "balance": 500000, "birthYear": '
         + bad
         + "}",
@@ -991,7 +999,7 @@ def test_rmd_non_finite_required_age_400(bad: str) -> None:
     # A required whole-number field must refuse non-finite JSON tokens with a
     # 400 naming the field, not an OverflowError 500 or an unnamed message.
     r = _client().post(
-        "/mcp/tools/rmd",
+        "/api/planning/tools/rmd",
         content='{"contractVersion": "0.1.0", "age": ' + bad + ', "balance": 500000}',
         headers={"content-type": "application/json"},
     )
@@ -1013,7 +1021,7 @@ def test_tax_aware_withdrawal_non_finite_whole_number_400(field: str, bad: str) 
     raw = json.dumps(body).replace(f'"{field}": {body[field]}', f'"{field}": {bad}')
     assert bad in raw
     r = _client().post(
-        "/mcp/tools/tax_aware_withdrawal",
+        "/api/planning/tools/tax_aware_withdrawal",
         content=raw,
         headers={"content-type": "application/json"},
     )
@@ -1023,7 +1031,7 @@ def test_tax_aware_withdrawal_non_finite_whole_number_400(field: str, bad: str) 
 
 def test_rmd_negative_balance_400() -> None:
     r = _client().post(
-        "/mcp/tools/rmd", json={"contractVersion": "0.1.0", "age": 73, "balance": -1}
+        "/api/planning/tools/rmd", json={"contractVersion": "0.1.0", "age": 73, "balance": -1}
     )
     assert r.status_code == 400
     assert "balance" in r.text
@@ -1038,7 +1046,7 @@ def test_rmd_birth_year_as_age_is_refused() -> None:
 
 def test_tax_bracket_headroom_happy_path() -> None:
     r = _client().post(
-        "/mcp/tools/tax_bracket_headroom",
+        "/api/planning/tools/tax_bracket_headroom",
         json={
             "contractVersion": "0.1.0",
             "taxableIncome": 100_000,
@@ -1056,7 +1064,7 @@ def test_tax_bracket_headroom_happy_path() -> None:
 
 def test_tax_bracket_headroom_bad_filing_400() -> None:
     r = _client().post(
-        "/mcp/tools/tax_bracket_headroom",
+        "/api/planning/tools/tax_bracket_headroom",
         json={"contractVersion": "0.1.0", "taxableIncome": 100_000, "filingStatus": "x"},
     )
     assert r.status_code == 400
@@ -1065,7 +1073,7 @@ def test_tax_bracket_headroom_bad_filing_400() -> None:
 
 def test_social_security_claiming_happy_path() -> None:
     r = _client().post(
-        "/mcp/tools/social_security_claiming",
+        "/api/planning/tools/social_security_claiming",
         json={"contractVersion": "0.1.0", "piaMonthly": 2_000, "fraAge": 67},
     )
     assert r.status_code == 200
@@ -1078,7 +1086,7 @@ def test_social_security_claiming_happy_path() -> None:
 
 def test_social_security_bad_pia_400() -> None:
     r = _client().post(
-        "/mcp/tools/social_security_claiming",
+        "/api/planning/tools/social_security_claiming",
         json={"contractVersion": "0.1.0", "piaMonthly": 0},
     )
     assert r.status_code == 400
@@ -1087,7 +1095,7 @@ def test_social_security_bad_pia_400() -> None:
 
 def test_regime_conditioned_swr_uses_live_regime() -> None:
     r = _client().post(
-        "/mcp/tools/regime_conditioned_swr",
+        "/api/planning/tools/regime_conditioned_swr",
         json={"contractVersion": "0.1.0", "baseSwr": 0.04, "portfolioBalance": 1_000_000},
     )
     assert r.status_code == 200
@@ -1099,7 +1107,7 @@ def test_regime_conditioned_swr_uses_live_regime() -> None:
 
 def test_regime_conditioned_swr_bad_base_400() -> None:
     r = _client().post(
-        "/mcp/tools/regime_conditioned_swr",
+        "/api/planning/tools/regime_conditioned_swr",
         json={"contractVersion": "0.1.0", "baseSwr": 1.5},
     )
     assert r.status_code == 400
@@ -1136,7 +1144,7 @@ _XRAY: dict[str, Any] = {
 
 
 def test_portfolio_xray_happy_path() -> None:
-    r = _client().post("/mcp/tools/portfolio_xray", json=_XRAY)
+    r = _client().post("/api/planning/tools/portfolio_xray", json=_XRAY)
     assert r.status_code == 200
     body = r.json()
     assert body["contractVersion"] == CONTRACT_VERSION
@@ -1154,14 +1162,14 @@ def test_portfolio_xray_bad_allocation_400() -> None:
             {"type": "roth", "balance": 1000, "allocation": {"us_equity": 0.5, "us_bonds": 0.4}}
         ],
     }
-    r = _client().post("/mcp/tools/portfolio_xray", json=bad)
+    r = _client().post("/api/planning/tools/portfolio_xray", json=bad)
     assert r.status_code == 400
     assert "sums to" in r.text
 
 
 def test_fire_happy_path() -> None:
     r = _client().post(
-        "/mcp/tools/fire",
+        "/api/planning/tools/fire",
         json={
             "contractVersion": "0.1.0",
             "currentAge": 40,
@@ -1183,7 +1191,7 @@ def test_fire_happy_path() -> None:
 
 def test_fire_bad_swr_400() -> None:
     r = _client().post(
-        "/mcp/tools/fire",
+        "/api/planning/tools/fire",
         json={
             "contractVersion": "0.1.0",
             "currentAge": 40,
@@ -1201,7 +1209,7 @@ def test_fire_bad_swr_400() -> None:
 
 def test_risk_metrics_happy_path() -> None:
     r = _client().post(
-        "/mcp/tools/risk_metrics",
+        "/api/planning/tools/risk_metrics",
         json={
             "contractVersion": "0.1.0",
             "returns": [0.12, -0.08, 0.15, -0.03, 0.06],
@@ -1219,7 +1227,7 @@ def test_risk_metrics_happy_path() -> None:
 
 def test_risk_metrics_too_few_returns_400() -> None:
     r = _client().post(
-        "/mcp/tools/risk_metrics",
+        "/api/planning/tools/risk_metrics",
         json={"contractVersion": "0.1.0", "returns": [0.1]},
     )
     assert r.status_code == 400
@@ -1247,7 +1255,7 @@ _PERFORMANCE: dict[str, Any] = {
 
 
 def test_performance_analysis_happy_path() -> None:
-    r = _client().post("/mcp/tools/performance_analysis", json=_PERFORMANCE)
+    r = _client().post("/api/planning/tools/performance_analysis", json=_PERFORMANCE)
     assert r.status_code == 200
     body = r.json()
     assert body["contractVersion"] == CONTRACT_VERSION
@@ -1259,7 +1267,7 @@ def test_performance_analysis_happy_path() -> None:
 
 def test_performance_analysis_rejects_partial_fee_drag() -> None:
     r = _client().post(
-        "/mcp/tools/performance_analysis",
+        "/api/planning/tools/performance_analysis",
         json={"contractVersion": "0.1.0", "grossReturns": [0.1, 0.2]},
     )
     assert r.status_code == 400
@@ -1280,7 +1288,7 @@ _REBALANCE: dict[str, Any] = {
 
 
 def test_rebalance_happy_path() -> None:
-    r = _client().post("/mcp/tools/rebalance", json=_REBALANCE)
+    r = _client().post("/api/planning/tools/rebalance", json=_REBALANCE)
     assert r.status_code == 200
     body = r.json()
     assert body["contractVersion"] == CONTRACT_VERSION
@@ -1294,7 +1302,7 @@ def test_rebalance_happy_path() -> None:
 
 def test_rebalance_targets_must_sum_to_one_400() -> None:
     bad = {**_REBALANCE, "targetWeights": {"us_equity": 0.6, "us_bonds": 0.3}}
-    r = _client().post("/mcp/tools/rebalance", json=bad)
+    r = _client().post("/api/planning/tools/rebalance", json=bad)
     assert r.status_code == 400
     assert "sum to 1" in r.text
 
@@ -1328,7 +1336,9 @@ _ROTH_CONTRACT: dict[str, Any] = {
 
 
 def test_analyze_roth_conversion_gateway() -> None:
-    r = _client().post("/mcp/tools/analyze_roth_conversion", json={"contract": _ROTH_CONTRACT})
+    r = _client().post(
+        "/api/planning/tools/analyze_roth_conversion", json={"contract": _ROTH_CONTRACT}
+    )
     assert r.status_code == 200, _response_text(r)
     body = r.json()
     assert body["contract_version"] == "1.1.0"
@@ -1347,7 +1357,9 @@ def test_analyze_roth_conversion_gateway() -> None:
 
 
 def test_sequence_conversions_gateway() -> None:
-    r = _client().post("/mcp/tools/sequence_conversions", json={"contract": _ROTH_CONTRACT})
+    r = _client().post(
+        "/api/planning/tools/sequence_conversions", json={"contract": _ROTH_CONTRACT}
+    )
     assert r.status_code == 200, r.text
     body = r.json()
     assert len(body["recommended_by_year"]) == 2
@@ -1359,7 +1371,7 @@ def test_sequence_conversions_gateway() -> None:
 
 def test_irmaa_headroom_gateway() -> None:
     r = _client().post(
-        "/mcp/tools/irmaa_headroom",
+        "/api/planning/tools/irmaa_headroom",
         json={
             "filing_status": "mfj",
             "target_premium_year": 2028,
@@ -1377,25 +1389,15 @@ def test_irmaa_headroom_gateway() -> None:
 
 
 def test_new_tools_are_listed() -> None:
-    tools = _client().get("/mcp/tools").json()["tools"]
+    tools = _client().get("/api/planning/tools").json()["tools"]
     assert "analyze_roth_conversion" in tools
     assert "sequence_conversions" in tools
     assert "irmaa_headroom" in tools
 
 
-def test_rest_planning_alias_matches_legacy_mcp_tools() -> None:
-    c = _client()
-    assert c.get("/api/planning/tools").json() == c.get("/mcp/tools").json()
-    body = {"contractVersion": CONTRACT_VERSION, "age": 73, "balance": 500_000}
-    legacy = c.post("/mcp/tools/rmd", json=body)
-    rest = c.post("/api/planning/tools/rmd", json=body)
-    assert rest.status_code == legacy.status_code == 200
-    assert rest.json() == legacy.json()
-
-
 def test_analyze_rejects_identity_in_contract() -> None:
     bad = {"contract": {**_ROTH_CONTRACT, "ssn": "123-45-6789"}}
-    r = _client().post("/mcp/tools/analyze_roth_conversion", json=bad)
+    r = _client().post("/api/planning/tools/analyze_roth_conversion", json=bad)
     assert r.status_code == 400
     assert "identity" in r.text.lower()
 
@@ -1405,7 +1407,7 @@ def test_analyze_caller_injected_state_rule_is_flagged() -> None:
         "contract": _ROTH_CONTRACT,
         "state_rule": {"state_code": "PA", "treatment": "flat", "rate": 0.05},
     }
-    r = _client().post("/mcp/tools/analyze_roth_conversion", json=body)
+    r = _client().post("/api/planning/tools/analyze_roth_conversion", json=body)
     assert r.status_code == 200, r.text
     assert r.json()["snapshot"]["state_rule_source"] == "caller_provided"
 
@@ -1436,7 +1438,7 @@ def test_analyze_goals_happy_path() -> None:
         ],
         "sharedFundingPool": {"currentAssets": 50_000, "monthlyContribution": 250},
     }
-    r = _client().post("/mcp/tools/analyze_goals", json=payload)
+    r = _client().post("/api/planning/tools/analyze_goals", json=payload)
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["contractVersion"] == CONTRACT_VERSION
@@ -1460,7 +1462,7 @@ def test_analyze_goals_happy_path() -> None:
 
 def test_analyze_goals_bad_target_400() -> None:
     r = _client().post(
-        "/mcp/tools/analyze_goals",
+        "/api/planning/tools/analyze_goals",
         json={
             "contractVersion": "0.1.0",
             "goals": [{"id": "g", "targetAmount": -1, "yearsToGoal": 5}],
@@ -1472,7 +1474,7 @@ def test_analyze_goals_bad_target_400() -> None:
 
 def test_analyze_goals_empty_list_400() -> None:
     r = _client().post(
-        "/mcp/tools/analyze_goals",
+        "/api/planning/tools/analyze_goals",
         json={"contractVersion": "0.1.0", "goals": []},
     )
     assert r.status_code == 400
@@ -1871,7 +1873,7 @@ def _solve(**overrides: Any) -> dict[str, Any]:
 
 
 def _monte_carlo_free_client_solve(body: dict[str, Any]) -> dict[str, Any]:
-    r = _client().post("/mcp/tools/solve_goal", json=body)
+    r = _client().post("/api/planning/tools/solve_goal", json=body)
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -1961,7 +1963,7 @@ def test_solve_goal_infeasible_reports_best_achievable() -> None:
 
 def test_solve_goal_bad_solve_for_400() -> None:
     r = _client().post(
-        "/mcp/tools/solve_goal",
+        "/api/planning/tools/solve_goal",
         json={**_SOLVE_BASE, "solveFor": "crystal_ball", "targetSuccess": 0.8},
     )
     assert r.status_code == 400
@@ -1971,7 +1973,7 @@ def test_solve_goal_bad_solve_for_400() -> None:
 def test_solve_goal_bad_target_400() -> None:
     for bad in (0.0, 1.5, -0.2):
         r = _client().post(
-            "/mcp/tools/solve_goal",
+            "/api/planning/tools/solve_goal",
             json={**_SOLVE_BASE, "solveFor": "annual_spend", "targetSuccess": bad},
         )
         assert r.status_code == 400
@@ -2012,7 +2014,7 @@ def test_solve_goal_rejects_invalid_base_body_400() -> None:
             }
         ],
     }
-    r = _client().post("/mcp/tools/solve_goal", json=bad)
+    r = _client().post("/api/planning/tools/solve_goal", json=bad)
     assert r.status_code == 400
     assert "sums to" in r.text
 
@@ -2232,13 +2234,13 @@ def test_roth_analysis_never_uses_irmaa_tiers_newer_than_its_premium_year(
     _register_irmaa_tiers(monkeypatch, newest + 2)  # tiers after the target premium year
     contract = _roth_contract_for(tax_year)
 
-    r = _client().post("/mcp/tools/analyze_roth_conversion", json={"contract": contract})
+    r = _client().post("/api/planning/tools/analyze_roth_conversion", json={"contract": contract})
     assert r.status_code == 200, _response_text(r)
     body = r.json()
     assert body["snapshot"]["irmaa_tiers_source_year"] == newest
     assert body["years"][0]["irmaa"]["tiers_source_year"] == newest
 
-    r = _client().post("/mcp/tools/sequence_conversions", json={"contract": contract})
+    r = _client().post("/api/planning/tools/sequence_conversions", json={"contract": contract})
     assert r.status_code == 200, r.text
     assert r.json()["irmaaTiersSourceYear"] == newest
 
@@ -2247,7 +2249,7 @@ def test_roth_analysis_for_a_later_year_names_the_table_years_used() -> None:
     newest_tax = max(_REFERENCE_TAX_TABLE_VERSION_BY_YEAR)
     newest_irmaa = max(planning_tables._REFERENCE_IRMAA_TIERS_BY_YEAR)
     r = _client().post(
-        "/mcp/tools/analyze_roth_conversion", json={"contract": _roth_contract_for(2035)}
+        "/api/planning/tools/analyze_roth_conversion", json={"contract": _roth_contract_for(2035)}
     )
     assert r.status_code == 200, _response_text(r)
     body = r.json()
@@ -2271,7 +2273,8 @@ def test_roth_analysis_on_registered_years_has_no_table_year_line(
     assert tax_year in _REFERENCE_TAX_TABLE_VERSION_BY_YEAR
     _register_irmaa_tiers(monkeypatch, tax_year + 2)  # the first target premium year
     r = _client().post(
-        "/mcp/tools/analyze_roth_conversion", json={"contract": _roth_contract_for(tax_year)}
+        "/api/planning/tools/analyze_roth_conversion",
+        json={"contract": _roth_contract_for(tax_year)},
     )
     assert r.status_code == 200, _response_text(r)
     body = r.json()

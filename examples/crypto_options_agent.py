@@ -9,14 +9,11 @@ richest across tenors (``crypto_iv_term_structure``), and illustrate the chosen
 covered call's coin yield (``crypto_covered_call``) — plus the hedge side
 (``crypto_protective_put`` / ``crypto_collar``).
 
-It talks to a nexus-core server you run yourself. By default that is the one
-``nexus-core serve`` starts on this machine, at ``http://127.0.0.1:8080/mcp/``.
-Set ``NEXUS_MCP_URL`` to use another.
+The SDK starts ``nexus-core mcp`` locally over stdio.
 
 Run::
 
     pip install "pw-nexus-core[serve]"
-    nexus-core serve                  # in another terminal; listens on port 8080
     pip install claude-agent-sdk      # not a nexus-core dependency; this demo only
     export ANTHROPIC_API_KEY=sk-ant-...
     python examples/crypto_options_agent.py
@@ -30,11 +27,6 @@ execution are out of scope.
 from __future__ import annotations
 
 import asyncio
-import os
-
-#: The MCP endpoint (MCP over HTTP / Streamable HTTP): a local ``nexus-core serve``
-#: unless ``NEXUS_MCP_URL`` names another.
-MCP_URL = os.environ.get("NEXUS_MCP_URL", "http://127.0.0.1:8080/mcp/")
 
 #: Key for the server in the SDK's mcp_servers map; tool names derive from it as
 #: ``mcp__<key>__<tool_id>``.
@@ -99,7 +91,7 @@ async def main() -> None:
 
     options = ClaudeAgentOptions(
         system_prompt=SYSTEM_PROMPT,
-        mcp_servers={SERVER_KEY: {"type": "http", "url": MCP_URL}},
+        mcp_servers={SERVER_KEY: {"command": "nexus-core", "args": ["mcp"]}},
         allowed_tools=ALLOWED_TOOLS,
         # Headless: auto-allow the pre-approved read-only tools, prompt for nothing,
         # deny anything not on the allowlist.

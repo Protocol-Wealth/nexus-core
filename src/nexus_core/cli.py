@@ -2,10 +2,7 @@
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 """Command-line entrypoint for nexus-core.
 
-Exposes two run modes:
-
-- ``nexus-core serve`` — the public HTTP API (with the MCP transport mounted),
-  the entrypoint used by the container image.
+- ``nexus-core serve`` — the HTTP API used by the container image.
 - ``nexus-core mcp`` — the MCP server over stdio, for local clients such as
   Claude Desktop.
 """
@@ -33,9 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=f"nexus-core {__version__}")
     subparsers = parser.add_subparsers(dest="command")
 
-    serve_parser = subparsers.add_parser(
-        "serve", help="Run the public HTTP API + MCP-over-HTTP server"
-    )
+    serve_parser = subparsers.add_parser("serve", help="Run the HTTP API")
     serve_parser.add_argument(
         "--host", default=os.environ.get("HOST", "0.0.0.0"), help="Bind address"
     )
@@ -70,13 +65,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _serve_http(host: str, port: int) -> None:
-    # Trust the proxy's forwarding headers. Behind Cloudflare -> Cloud Run, TLS
-    # is terminated upstream and the app is reached over http, so without this
-    # uvicorn builds redirect URLs with scheme "http" — e.g. the `/mcp` ->
-    # `/mcp/` trailing-slash redirect would downgrade to http and browser MCP
-    # clients (claude.ai connectors) refuse the insecure hop. Honoring
-    # X-Forwarded-Proto keeps generated redirects on https. The container is
-    # only reachable via the Cloud Run frontend, so trusting all peers is safe.
     uvicorn.run(
         create_app(),
         host=host,
@@ -90,9 +78,6 @@ def _serve_mcp_stdio() -> None:
     market = build_market_provider()
     macro = FredMacroData()
     engine = RegimeEngine(market_data=market, macro_data=macro)
-    # Same fully-wired tool set as the HTTP /mcp transport, so Claude Desktop
-    # and other local stdio clients get regime + scoring + market + macro +
-    # options + DeFi tools, not just the regime pair.
     build_configured_server(engine, market, macro).run()
 
 

@@ -179,8 +179,7 @@ def build_server(
             top-level ``describe`` response.
         tool_profile: ``"full"`` registers the complete tool set. ``"demo"``
             registers only closed-world demo tools that do not call live vendor
-            providers; use this for the public open-source MCP endpoint when
-            production REST/JSON endpoints are gated separately.
+            providers when running a local server.
 
     Returns:
         A configured ``FastMCP`` instance. Call ``.run()`` to start.
@@ -261,7 +260,7 @@ def build_server(
 
     # ----------------------- Durability-layer classification -----------------------
     # Pure compute over the published EMF layer maps — no provider, no upstream —
-    # so it registers in every profile, including the public demo transport.
+    # so it registers in every profile, including a local demo.
 
     @mcp.tool(annotations=_RO_CLOSED)
     def classify_layer(ticker: str, sector: str = "", industry: str = "") -> str:
@@ -477,7 +476,7 @@ def _validate_option_inputs(
 def _register_demo_options_tools(
     mcp: FastMCP, disclaimer: str, filters: list[ResponseFilter]
 ) -> None:
-    """Register public-demo MCP tools that never call live data providers."""
+    """Register local MCP tools that never call live data providers."""
 
     @mcp.tool(annotations=_RO_CLOSED)
     def option_price(

@@ -43,7 +43,7 @@ not port code from those into here, or vice versa.
 
 ### Layout
 
-- `src/nexus_core/app/` — HTTP API + MCP-over-HTTP deployment. `main.py`
+- `src/nexus_core/app/` — HTTP API deployment. `main.py`
   is the `create_app()` factory; one `build_*_router` per module.
 - `src/nexus_core/engine/` — pure analytical engines: `regime/`, `scoring/`
   (eight checks), `pricing/`, `lp/`, `planning/`. `emf` in module and path
@@ -78,7 +78,7 @@ Modular extras are declared in `pyproject.toml` `[project.optional-dependencies]
 and documented in README § Installation.
 
 ```bash
-nexus-core serve     # HTTP API + MCP-over-HTTP; binds 0.0.0.0:8080 by default
+nexus-core serve     # HTTP API; binds 0.0.0.0:8080 by default
 nexus-core mcp       # MCP server over stdio (local MCP clients)
 nexus-core snapshot  # daily benchmark snapshot (Cloud Run Job entrypoint)
 nexus-core --version
@@ -89,9 +89,7 @@ day's benchmark prices to the database and exits.
 
 No env vars are required; every external integration degrades to `None`/empty/`503`
 when its key is absent. A free `FRED_API_KEY` sharpens the macro signals.
-`MCP_OAUTH_SIGNING_KEY` is optional and only enables the transparent-OAuth
-flow for remote MCP clients; omit it for local open `/mcp`. Access-related vars:
-`NEXUS_PUBLIC_MCP_PROFILE` (`full` default or `demo`), `NEXUS_ACCESS_MODE`
+Access-related vars: `NEXUS_ACCESS_MODE`
 (`public` default, `restricted` or `iam`), `NEXUS_API_KEYS` (raw keys or
 `sha256:<hex>` digests, for `restricted`), `NEXUS_IAM_AUDIENCE` and
 `NEXUS_IAM_ALLOWED_EMAILS` (both required for `iam`). Full optional-variable list is in README § Configuration.
@@ -112,49 +110,25 @@ flow for remote MCP clients; omit it for local open `/mcp`. Access-related vars:
   `@mcp.tool(annotations=_RO_OPEN)` (or `_RO_CLOSED` for pure compute). Attach
   the disclaimer via `_ok`/`_err`. Deployment-specific tools inject via
   `build_server(..., extra_tools=...)` from `app/mcp_mount.py`. Tests use
-  `create_app(enable_mcp=False, market=<fake>)` to exercise REST without
+  `create_app(market=<fake>)` to exercise REST without
   upstreams.
 
 ## Endpoint access
 
-A deployment in `restricted` mode with MCP OAuth enabled is a split surface.
-**Do not read it as one answer.** Three groups:
-
-| group | example | unauthenticated |
-|---|---|---|
-| open | `/`, `/health`, the docs | `200` |
-| service-key gated | `/api/*`, legacy `/mcp/tools*` | `401 {"error":"unauthorized"}` |
-| native MCP, OAuth | `POST /mcp` | `{"error":"invalid_token"}` **plus** a `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource/mcp"` header |
-
-REST/JSON calculation paths (`/api/*`, `/api/planning/tools/*`, and legacy
-`/mcp/tools/*`) are service-key gated with `NEXUS_ACCESS_MODE=restricted` +
-`NEXUS_API_KEYS`; the calling service holds the key. Browser apps should call
-their own backend routes and must not embed service credentials. With
-`NEXUS_ACCESS_MODE=iam`, every path except `/health` (native `/mcp` included)
-requires a Google-signed ID token from an allow-listed service account.
-
-`src/nexus_core/app/access_gate.py` applies the mode. The code default is
-`public`; a deployment's environment overrides it. Check the service, not
-`access_mode()`.
-
-**`invalid_token` on `POST /mcp` is not evidence the surface is private.** It is
-the OAuth handshake starting: the `WWW-Authenticate` header points at the
-resource-metadata document, and a remote MCP client that completes the flow gets
-in with no service key and no login. In `public` and `restricted` modes the
-access gate does not cover native MCP. Citing that response as proof of privacy misleads an agent about which
-endpoints actually need credentials.
-
-Do not describe the whole surface as "public, read-only": the posture is
-read-only, and access is split as above.
+The REST service is read-only. Check the deployed access mode.
+`NEXUS_ACCESS_MODE` defaults to `public` for local use. In `restricted` mode,
+`src/nexus_core/app/access_gate.py` requires a key from `NEXUS_API_KEYS` for
+`/api/*` and `/health/db`. Accounting calls also need a UUID `X-PW-Audit-Id`.
+Keep service credentials on the calling backend. In `iam` mode every path
+except `/health` requires a Google-signed ID token from an allow-listed
+service account.
 
 Private ingestion stays outside this repo. Nexus may receive only
 de-identified candidate symbols, screened fields, and caller-supplied
 option-chain facts for calculation.
 
-Path catalog and cache notes live in [`README.md`](README.md). MCP endpoint:
-`/mcp` on a running service; the authoritative tool list is `tools/list`. The
-service also serves a setup guide at `/mcp-guide` and an agent site map at
-`/llms.txt`.
+See [README.md](README.md) for routes. MCP runs locally over stdio with
+`nexus-core mcp`. The authoritative tool list is `tools/list`.
 
 New MCP tools: read-only, `ToolAnnotations(read_only_hint=True)`, a rich routing
 docstring, and never embed credentials or env-var names in the description.
@@ -253,11 +227,6 @@ Hard NOs. Each is enforced by review + tooling where possible.
   snapshot Job, which is still deployed by hand, and the Scheduler. The snapshot is a Cloud Run Job (`nexus-core
   snapshot`), not an HTTP route. Secrets live in Secret Manager — no credentials
   in config or code.
-- **Rate limit:** in-process limiter in `src/nexus_core/app/ratelimit.py`;
-  `/health` and the MCP transport (`_is_transport_path`) are exempt;
-  `/mcp/tools/*` and `/mcp-guide` are not.
-- **Transparent MCP OAuth:** `src/nexus_core/app/mcp_oauth.py` is stateless and
-  anonymous when `MCP_OAUTH_SIGNING_KEY` is set.
 
 Report vulnerabilities privately to **security@protocolwealthllc.com** — see
 [`SECURITY.md`](SECURITY.md). Do not open public issues for security reports.

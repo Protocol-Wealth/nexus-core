@@ -44,7 +44,7 @@ def _client() -> TestClient:
 
 
 def _post(body: dict[str, object]):
-    return _client().post("/mcp/tools/capital_market_assumptions", json=body)
+    return _client().post("/api/planning/tools/capital_market_assumptions", json=body)
 
 
 def test_universe_has_lambda_and_returns_on_every_asset() -> None:

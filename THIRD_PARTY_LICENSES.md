@@ -22,7 +22,6 @@ If you find an omission or error, please open an issue.
 | Package | License |
 |---------|---------|
 | [fastapi](https://github.com/fastapi/fastapi) | MIT |
-| [python-multipart](https://github.com/Kludex/python-multipart) | Apache-2.0 |
 | [uvicorn](https://uvicorn.dev/) | BSD-3-Clause |
 | [pydantic](https://github.com/pydantic/pydantic) | MIT |
 | [httpx](https://github.com/encode/httpx) | BSD-3-Clause |

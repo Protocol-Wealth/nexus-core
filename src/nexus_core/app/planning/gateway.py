@@ -4,8 +4,6 @@
 
 ``POST /api/planning/tools/{tool_id}`` runs a registered planning tool;
 ``GET /api/planning/tools`` reports the contract version and available tool ids.
-The legacy ``/mcp/tools`` aliases remain for compatibility while production
-callers migrate to REST/JSON naming.
 
 Contract behaviour (see :mod:`.contract`):
 
@@ -17,9 +15,6 @@ Contract behaviour (see :mod:`.contract`):
 - **Human-readable errors.** Error bodies are plain text shown verbatim in the
   consumer UI: ``400`` bad/invalid request, ``404`` unknown tool, ``422``
   infeasible plan, ``500`` engine error.
-
-The router must be mounted **before** the FastMCP ``/mcp`` transport so these
-explicit routes win over the mount.
 """
 
 from __future__ import annotations
@@ -59,16 +54,12 @@ def build_planning_router(*, market: MarketDataProvider, regime_engine: RegimeEn
     available = sorted(handlers)
 
     @router.get("/api/planning/tools", summary="Planning tools + contract version")
-    @router.get("/mcp/tools", summary="Planning tools + contract version (legacy)")
     def list_planning_tools() -> dict[str, Any]:
         """Version handshake + tool discovery for the planning contract."""
         return {"contractVersion": CONTRACT_VERSION, "tools": available}
 
     @router.post(
         "/api/planning/tools/{tool_id}", summary="Invoke a planning tool", response_model=None
-    )
-    @router.post(
-        "/mcp/tools/{tool_id}", summary="Invoke a planning tool (legacy)", response_model=None
     )
     async def call_planning_tool(
         tool_id: str, request: Request

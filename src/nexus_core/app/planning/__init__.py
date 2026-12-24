@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Protocol Wealth, LLC and contributors.
-"""Planning MCP tool gateway (consumer contract for browser and agent clients).
+"""Planning HTTP tool gateway (consumer contract for browser and agent clients).
 
-A small HTTP surface — ``POST /mcp/tools/{tool_id}`` — that runs the pure
+A small HTTP surface — ``POST /api/planning/tools/{tool_id}`` — that runs the pure
 :mod:`nexus_core.engine.planning` tools behind a versioned, PII-free, browser-
 callable contract. See :mod:`nexus_core.app.planning.contract` for the wire
 rules and :mod:`nexus_core.app.planning.gateway` for the router.

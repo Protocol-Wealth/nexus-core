@@ -324,10 +324,7 @@ def _accounting_server() -> object:
     return _configured_server(price_historian=PriceHistorian([_FixedAccountingPriceSource()]))
 
 
-def test_accounting_tools_register_only_in_full_profile(monkeypatch: pytest.MonkeyPatch) -> None:
-    from nexus_core.app import mcp_mount
-
-    monkeypatch.delenv("NEXUS_PUBLIC_MCP_PROFILE", raising=False)
+def test_accounting_tools_register_on_stdio_server() -> None:
     full_server = _accounting_server()
     full_tools = {
         tool.name: tool
@@ -338,19 +335,6 @@ def test_accounting_tools_register_only_in_full_profile(monkeypatch: pytest.Monk
         assert full_tools[tool_id].parameters["required"] == ["body"]
         assert full_tools[tool_id].parameters["properties"]["body"]["type"] == "object"
         assert full_tools[tool_id].annotations.read_only_hint is True
-
-    monkeypatch.setenv("NEXUS_PUBLIC_MCP_PROFILE", "demo")
-    monkeypatch.setattr(
-        mcp_mount,
-        "build_default_historian",
-        lambda: pytest.fail("demo profile must not construct an accounting historian"),
-    )
-    demo_server = _configured_server()
-    demo_names = _tool_names(demo_server)
-    assert demo_names.isdisjoint(_ACCOUNTING_TOOL_IDS)
-    demo_describe = json.loads(_call_registered_text(demo_server, "describe"))
-    assert "accounting" not in demo_describe["categories"]
-    assert demo_describe["contract_versions"] == {}
 
 
 def test_accounting_discovery_uses_top_level_describe_without_collision() -> None:
@@ -845,7 +829,7 @@ def test_get_quotes_batch() -> None:
 
 
 def test_native_research_tools_carry_disclaimer() -> None:
-    # The not-advice disclaimer must be present on the /mcp transport, not only
+    # The not-advice disclaimer must be present on the local MCP server, not only
     # on the REST equivalents (RIA Marketing-Rule guarantee, CI-enforced).
     server = _configured_server()
     cases = [

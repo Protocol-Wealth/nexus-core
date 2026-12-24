@@ -27,9 +27,7 @@ python examples/mcp_server.py
 
 ## Agents over a server you run
 
-Four examples drive a nexus-core MCP server through an agent SDK. They talk to
-a server you start yourself (`nexus-core serve`, full tool profile) at
-`http://127.0.0.1:8080/mcp/`; set `NEXUS_MCP_URL` to use another. They are
+Four examples start `nexus-core mcp` over stdio through an agent SDK. They are
 written against one vendor's agent SDK as an illustration and need that
 vendor's API key; any MCP client can call the same tools.
 
@@ -53,7 +51,6 @@ vendor's API key; any MCP client can call the same tools.
 
 ```bash
 pip install "pw-nexus-core[serve]"
-nexus-core serve                 # in another terminal; listens on port 8080
 pip install claude-agent-sdk     # not a nexus-core dependency
 export ANTHROPIC_API_KEY=...     # the SDK's key, not a nexus-core setting
 python examples/planning_agent.py

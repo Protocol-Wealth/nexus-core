@@ -3,7 +3,7 @@
 """Tests for the ``classify_layer`` MCP tool.
 
 Pure compute over the published EMF layer maps — no provider is wired, so the
-tool must register (and answer) on a bare server and on the public demo profile.
+tool must register (and answer) on a bare server and on a local demo server.
 Skipped if ``fastmcp`` is absent.
 """
 
