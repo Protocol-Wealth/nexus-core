@@ -5,7 +5,7 @@
 Multi-dimensional scoring with confidence tiers, pluggable checks, and
 post-processing enhancements (consistency, base rate anchor, adversarial
 brief). Methodology rooted in the durability-scoring literature: see
-``attribution.py`` for full citations. Defensive patent: USPTO #64/034,229.
+``attribution.py`` for full citations.
 
 Quick start — the classic 8-check pattern::
 

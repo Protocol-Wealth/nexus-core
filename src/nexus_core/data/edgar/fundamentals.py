@@ -17,10 +17,9 @@ Pipeline
    most-recent-first statement lists, precompute ``croic`` and ``f_score``, and
    return the dict the checks read.
 
-Methodology is a faithful port of the private pw-nexus engine
-(``app/services/sec_edgar.py`` for the companyfacts extraction + CROIC /
-Piotroski computation, ``app/engine/sec_edgar.py`` for the XBRL tag fallback
-chains). The two scoring checks accept *either* a precomputed scalar
+Methodology is ported from the firm's internal implementation (the
+companyfacts extraction, the CROIC / Piotroski computation and the XBRL tag
+fallback chains). The two scoring checks accept *either* a precomputed scalar
 (``croic`` / ``f_score``) *or* raw statement lists, so this builder populates
 both for redundancy.
 
@@ -68,7 +67,7 @@ _DEFAULT_TIMEOUT = 15.0
 
 #: CROIC pass threshold used by the precomputed convenience flag. The nexus-core
 #: ``CROICCheck`` re-evaluates its own threshold (8% baseline); this mirrors the
-#: pw-nexus ``compute_croic`` 15% "strong" gate purely for the ``croic_passes``
+#: internal implementation's 15% "strong" gate purely for the ``croic_passes``
 #: annotation and is never used by the check itself.
 _CROIC_STRONG_THRESHOLD = 0.15
 
@@ -77,7 +76,7 @@ _FSCORE_THRESHOLD = 6
 
 
 # =============================================================================
-# US-GAAP XBRL concept fallback chains (ported from pw-nexus ALL_TAGS / XBRL_*)
+# US-GAAP XBRL concept fallback chains (ported from the firm's internal implementation)
 # =============================================================================
 
 #: Each logical metric maps to an ordered list of XBRL concept names to try,
@@ -382,14 +381,14 @@ def _statement_rows(gaap: dict[str, Any], years: list[int]) -> dict[str, list[di
 
 
 # =============================================================================
-# Precomputed scalars (faithful to pw-nexus)
+# Precomputed scalars (ported from the firm's internal implementation)
 # =============================================================================
 
 
 def _precompute_croic(cash_flow: dict[str, Any], balance_sheet: dict[str, Any]) -> float | None:
     """Precompute current-year CROIC = FCF / (equity + debt).
 
-    Faithful to pw-nexus ``enhanced_metrics.calculate_croic`` and the nexus-core
+    Ported from the firm's internal implementation; matches the nexus-core
     ``croic.compute_croic`` (Jan 2026 fix: cash is **not** subtracted from
     invested capital). Returns ``None`` when inputs are missing or invested
     capital is non-positive.
@@ -426,7 +425,7 @@ def _precompute_fscore(
 ) -> int | None:
     """Precompute the 9-point Piotroski F-Score from two-year statement lists.
 
-    Faithful to pw-nexus ``compute_piotroski`` (conservative: a missing signal
+    Ported from the firm's internal implementation (conservative: a missing signal
     scores 0; no-prior-data dilution check passes). Returns ``None`` with fewer
     than two annual income + balance periods.
     """

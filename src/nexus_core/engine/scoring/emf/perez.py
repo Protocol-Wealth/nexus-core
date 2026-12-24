@@ -2,9 +2,8 @@
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 """EMF Check 5 — Perez Phase (technology adoption cycle position).
 
-Ported from the Protocol Wealth research engine (``portfolio_engine``
-``_check_perez_cycle`` for the verdict logic, and ``framework_engine``
-``_calculate_perez`` for the capex/revenue phase computation).
+Ported from the firm's internal implementation (the verdict logic and the
+capex/revenue phase computation).
 
 Carlota Perez, *Technological Revolutions and Financial Capital* (2002),
 splits each ~50-year technological revolution into Installation (financial
@@ -16,16 +15,15 @@ Deployment, fail if Frenzy or Turning Point**. Installation and Deployment
 are the productive phases for capital allocation; Frenzy and Turning Point
 carry elevated cycle risk.
 
-Phase resolution (matches pw-nexus precedence):
+Phase resolution (matches the internal implementation's precedence):
 
 1. An explicit phase string already on the context — ``ctx.fundamentals``
    / ``ctx.extra`` ``"perez_phase"`` (e.g. from a sector model or a static
-   per-ticker profile). The string is normalised the same way pw-nexus
-   normalises ``analysis.perez.phase``: substrings "Installation",
+   per-ticker profile). The string is normalised by substring match: "Installation",
    "Frenzy", "Deployment"/"Synergy", "Turning".
 2. Otherwise, dynamic detection from capex/revenue growth (``_calculate_perez``).
 
-Layer override (pw-nexus): L1-L3 infrastructure names are building the
+Layer override: L1-L3 infrastructure names are building the
 physical layer of the current cycle; a "Frenzy" reading is reclassified to
 Installation for those layers, since infrastructure buildout is itself
 Installation-phase activity.
@@ -40,7 +38,7 @@ from typing import Any
 
 from ..checks import CheckResult, ScoringContext
 
-# Frenzy-score thresholds — verbatim from pw-nexus framework_engine.py.
+# Frenzy-score thresholds, ported from the firm's internal implementation.
 PEREZ_FRENZY_START = 0.65  # Early frenzy
 PEREZ_FRENZY_LATE = 0.80  # Late frenzy (danger)
 
@@ -86,7 +84,7 @@ def _get_val(statement: Any, *keys: str) -> float:
 def normalize_phase(phase_str: str | None) -> str | None:
     """Map a free-text phase label to a canonical phase.
 
-    Mirrors pw-nexus ``_check_perez_cycle`` substring matching. Returns one of
+    Substring matching, as in the firm's internal implementation. Returns one of
     the four canonical phases, or ``None`` if the string carries no recognised
     phase token (e.g. "Unclassified").
     """
@@ -109,7 +107,7 @@ def compute_perez_phase(
 ) -> str | None:
     """Detect the Perez phase from capex vs revenue growth.
 
-    Faithful port of pw-nexus ``_calculate_perez``:
+    Ported from the firm's internal implementation:
 
     - Installation: capex growth > revenue growth (building infrastructure)
     - Deployment: revenue growth >= capex growth (harvesting returns)

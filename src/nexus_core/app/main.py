@@ -123,7 +123,7 @@ _OPENAPI_TAGS = [
     {"name": "regime", "description": "Current macro regime classification + raw signals."},
     {
         "name": "scoring",
-        "description": "EMF 8-check durability score over SEC EDGAR fundamentals (educational).",
+        "description": "Eight-check durability score over SEC EDGAR fundamentals (educational).",
     },
     {"name": "market", "description": "Quotes + OHLCV history (stocks, ETFs, indices, crypto)."},
     {"name": "economic", "description": "FRED economic series."},

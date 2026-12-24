@@ -19,9 +19,9 @@ Third-party libraries (install with ``pip install pw-nexus-core[market]``):
 The MBOUM / MarketStack / CoinGecko adapters are pure REST clients and need
 only the core ``httpx`` dependency.
 
-Reference architecture (not bundled):
+Prior art we learned from (not a dependency; no code copied):
 
-- OpenBB Platform (AGPL-3.0) - data aggregation patterns
+- OpenBB - data aggregation patterns
 """
 
 from .cache import CachedMarketData, UsageTrackingMarketData

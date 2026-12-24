@@ -6,7 +6,7 @@ The output half of the planning ABI is as load-bearing as the input. Rather than
 hand-maintain a second JSON file that could silently drift from
 :mod:`.analysis`, this module *generates* the Draft-2020-12 schema directly from
 the result dataclasses — so the dataclasses remain the single source of truth and
-drift is structurally impossible. ``pw-api`` (and any adopter) can validate engine
+drift is structurally impossible. A caller (and any adopter) can validate engine
 responses against :func:`roth_conversion_analysis_schema`.
 
 Handles exactly the type vocabulary the result dataclasses use: nested

@@ -12,7 +12,7 @@ ledger**. Like the planning gateway, it is PII-free by construction:
   Every reference is opaque or a public onchain fact; there is no client
   identity, and ``extra="forbid"`` on every model rejects a smuggled field.
 - Any identity-shaped key anywhere in a request body is rejected fail-closed;
-  the consumer (pw-api) additionally scrubs values before egress.
+  the firm's own caller additionally scrubs values before egress.
 - Money and quantities are ``Decimal`` — never float.
 
 Clean-room: the accounting methodology is re-derived from public accounting

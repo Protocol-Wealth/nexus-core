@@ -7,7 +7,7 @@ a long useful economic life (nuclear plants, regulated utilities); a high λ
 means rapid obsolescence (consumer apps, disruptive tech). The check passes
 when the estimated decay constant is below a *layer-adjusted* threshold.
 
-Methodology (porting ``estimate_decay_constant`` from the private engine):
+Methodology (ported from the firm's internal implementation):
 sector base decay rate + industry/ticker overrides + structural adjustments
 (physical assets, developer lock-in, mission-critical, SaaS vulnerability),
 clamped to ``[0.01, 0.50]``. The pass threshold is the asset's durability

@@ -2,7 +2,7 @@
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 """Tests for the injected tax/IRMAA tables + their wire-form parsers.
 
-The ``from_dict`` parsers are the path a caller (pw-api) uses to inject a
+The ``from_dict`` parsers are the path a caller uses to inject a
 snapshotted table over the wire, so they are part of the ABI.
 """
 

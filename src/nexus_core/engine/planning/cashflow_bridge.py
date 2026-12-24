@@ -7,8 +7,8 @@ de-identified planning assumptions. These functions deliberately take only
 derived numbers: no raw transactions, no merchant/payee strings, no account
 nicknames, no household records, no notes, and no workflow state.
 
-Pure and deterministic — plain numbers in, plain data out. The private PWOS /
-pw-api layer owns ingestion, normalization, rule traces, advisor review, release,
+Pure and deterministic — plain numbers in, plain data out. The calling
+application owns ingestion, normalization, rule traces, advisor review, release,
 and audit. Nexus Core only receives the resulting aggregates.
 """
 

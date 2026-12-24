@@ -3,7 +3,7 @@
 """Reference stock-idea agent — Claude Agent SDK over a nexus-core MCP server.
 
 A minimal agent that lets Claude evaluate a single equity idea (e.g. a name a
-research service has flagged) through nexus-core's **regime + EMF durability**
+research service has flagged) through nexus-core's **regime + durability-score**
 lens, conversationally. It reads the live macro regime, runs the 8-check
 ``score_asset`` durability assessment, pulls price/trend context, and synthesizes
 a graded **REGIME×SCORE dossier** — explicitly labelling the legs nexus-core does
@@ -25,8 +25,8 @@ Run::
 Educational illustration only — nothing here is investment, tax, legal, or
 financial advice. The dossier is a **graded assessment with explicit confidence,
 not a buy/sell/hold call**: nexus-core emits a probabilistic confidence *tier*,
-never a verdict, and a human makes any decision. See ``docs/STOCK-RESEARCH-
-ENHANCEMENT.md`` for the planned tools that fill the labelled gaps.
+never a verdict, and a human makes any decision. Tools that would fill the
+labelled gaps do not exist in this repository.
 """
 
 from __future__ import annotations
@@ -42,11 +42,10 @@ MCP_URL = os.environ.get("NEXUS_MCP_URL", "http://127.0.0.1:8080/mcp/")
 #: ``mcp__<key>__<tool_id>``.
 SERVER_KEY = "nexus"
 
-#: Least-privilege allowlist: the live regime read + the EMF score + price/macro
+#: Least-privilege allowlist: the live regime read + the durability score + price/macro
 #: context. Every one is a SHIPPED, read-only tool today — no enhancement scaffold
-#: required. (The valuation / analyst / estimates / equity-IV / news tools that
-#: would complete the buy-case are not yet built; see docs/STOCK-RESEARCH-
-#: ENHANCEMENT.md. ``describe``/``health`` are orientation/diagnostics.)
+#: required. (Valuation / analyst / estimates / equity-IV / news tools do not
+#: exist in this repository. ``describe``/``health`` are orientation/diagnostics.)
 _STOCK_RESEARCH_TOOLS = (
     "describe",
     "health",
@@ -70,7 +69,7 @@ SYSTEM_PROMPT = (
     "(GROWTH / TRANSITION / HARD_ASSET / DEFLATION / REPRESSION) is the lens every "
     "later step is read through — it is the SAME regime score_asset injects into "
     "its alignment checks, so it is not optional context.\n"
-    "  3. Spine: call score_asset(ticker) — the 8-check EMF durability assessment. "
+    "  3. Spine: call score_asset(ticker) — the 8-check durability assessment. "
     "Capture the confidence TIER, the passed-count, and EVERY per-check verdict, "
     "especially check 6 (Regime Alignment — is the asset's durability layer "
     "favored in THIS regime?) and check 7 (Sector Tailwind). A check that returns "
@@ -101,7 +100,7 @@ SYSTEM_PROMPT = (
 # A public, illustrative stock-idea question — a single ticker, evaluated as a
 # candidate. Swap NVDA for any Yahoo-style ticker.
 PROMPT = (
-    "Evaluate NVDA as a buy idea. Give me the live macro regime, the EMF "
+    "Evaluate NVDA as a buy idea. Give me the live macro regime, the "
     "durability score with the per-check breakdown, the 1-year price/trend "
     "context, and the rate backdrop — then a one-line REGIME×SCORE verdict cell "
     "and a short 'what would change the read' note that names the buy-case legs "

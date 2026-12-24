@@ -8,9 +8,8 @@ Foundation … L7 Catalyst). Each regime assigns a target portfolio weight to
 each layer. An asset passes when its layer carries at least a 15% target
 weight in the prevailing regime.
 
-This is a faithful port of the ``_check_macro_regime`` logic in pw-nexus
-(``app/engine/portfolio_engine.py``) and the canonical ``LAYER_WEIGHTS_BY_REGIME``
-table from ``app/engine/emf_engine.py``. The weights are percentages (0–100),
+The check logic and the ``LAYER_WEIGHTS_BY_REGIME`` table are ported from the
+firm's internal implementation. The weights are percentages (0–100),
 so the threshold is ``15`` (i.e. 15% of the model portfolio), not ``0.15``.
 
 Intellectual lineage: Hamilton (1989) regime-switching + Dalio's economic
@@ -25,7 +24,7 @@ from ..checks import CheckResult, ScoringContext
 
 # ---------------------------------------------------------------------------
 # Canonical 7-layer target weights by regime (percent of model portfolio).
-# Ported verbatim from pw-nexus app/engine/emf_engine.py LAYER_WEIGHTS_BY_REGIME.
+# Ported verbatim from the firm's internal implementation.
 # Regime keys are the canonical single-letter codes:
 #   G = Growth, T = Transition, H = Hard Asset, D = Deflation, R = Repression.
 # ---------------------------------------------------------------------------
@@ -120,7 +119,7 @@ def normalize_regime(value: Any) -> str | None:
         return None
     if text in _REGIME_ALIASES:
         return _REGIME_ALIASES[text]
-    # Substring fallback, mirroring pw-nexus's "GROWTH"/"HARD"/... matching.
+    # Substring fallback ("GROWTH"/"HARD"/...), as in the internal implementation.
     if "GROWTH" in text:
         return "G"
     if "HARD" in text:

@@ -19,7 +19,7 @@ def _ctx(**fundamentals: object) -> ScoringContext:
 
 
 # --------------------------------------------------------------------------
-# normalize_phase — substring mapping mirrors pw-nexus _check_perez_cycle
+# normalize_phase — substring mapping mirrors the internal implementation
 # --------------------------------------------------------------------------
 
 
@@ -136,7 +136,7 @@ def test_check_shape() -> None:
     assert result.check_number == 5
     assert result.name == "Perez Phase"
     assert result.threshold == "Installation or Deployment"
-    assert result.value is None  # pw-nexus reports phase via details, not value
+    assert result.value is None  # the phase is reported via details, not value
 
 
 def test_pass_explicit_installation() -> None:

@@ -233,7 +233,7 @@ _PLANNING_TOOL_DESCRIPTIONS = {
     ),
     "portfolio_xray": (
         "Portfolio X-ray: regime-aware structural diagnostics (concentration, "
-        "diversification, tax-location mix, and EMF regime sensitivity vs the live "
+        "diversification, tax-location mix, and regime sensitivity vs the live "
         "regime) for a de-identified portfolio. JSON request object in `body`."
     ),
     "optimize_allocation": (

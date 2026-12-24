@@ -295,8 +295,8 @@ class EventLedger(BaseModel):
 
 # --- decoder input (P2) ------------------------------------------------------
 #
-# A raw transaction is the asset movements the caller already resolved (pw-api's
-# trackers give per-tx token deltas), plus optional protocol/method hints. The
+# A raw transaction is the asset movements the caller already resolved (for
+# example per-tx token deltas from a tracker), plus optional protocol/method hints. The
 # decoder classifies each into a LedgerEvent kind.
 
 
@@ -338,7 +338,7 @@ class RawTransactionInput(BaseModel):
     """A raw onchain transaction to decode: its movements + optional hints.
 
     ``protocol_hint`` is the caller's protocol label (e.g. ``uniswap_v3``,
-    ``marinade``) — pw-api's tracker/DeBank data usually carries it. ``method``
+    ``marinade``), when the caller's tracker data carries it. ``method``
     is an optional instruction/method name (e.g. ``deposit``, ``unstake``).
     """
 

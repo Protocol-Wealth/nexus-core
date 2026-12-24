@@ -12,10 +12,9 @@ Auth is vaults.fyi's ``x-api-key`` header; the key comes from
 
 vaults.fyi charges per call and **requires a chain** per request, so callers
 must pass one; the default ``min_tvl_usd`` of $1M skews results toward serious
-vaults. Built by reading the shape of the private pw-api
-``src/lib/strategies/vaultsfyi.ts`` reference (endpoint, params, response
-normalisation) and reimplementing in nexus-core's sync house style — no code
-copied, no runtime call to pw-api.
+vaults. Built by reading the shape of the firm's internal implementation
+(endpoint, params, response normalisation) and reimplementing in nexus-core's
+sync house style: no code copied, no runtime call to it.
 
 Endpoint used (vaults.fyi v2):
     * ``/v2/detailed-vaults`` — filtered vault list.

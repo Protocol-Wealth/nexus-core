@@ -4,7 +4,7 @@
 
 The engine math takes these tables **as arguments** — it never reads a built-in
 dollar figure for a real analysis. That is the design that lets the caller
-(pw-api) snapshot the exact bracket/tier figures used into its Rule 204-2
+snapshot the exact bracket/tier figures used into its Rule 204-2
 retention record, and lets an open-source adopter substitute their own basis.
 
 This module also ships ``reference_*`` factories: an **illustrative current-basis**

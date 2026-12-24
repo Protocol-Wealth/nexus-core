@@ -23,8 +23,8 @@ Run::
 
 Educational illustration only — nothing here is investment, tax, legal, or
 financial advice. Inputs are PUBLIC, illustrative parameters (a coin, a strike, a
-tenor) — no positions, balances, identity, custody, or counterparty context. The
-actual program (ISDA/CSA booking, execution, custody) is out of scope.
+tenor) — no positions, balances, identity, or counterparty context. Booking and
+execution are out of scope.
 """
 
 from __future__ import annotations
@@ -72,8 +72,8 @@ SYSTEM_PROMPT = (
     "These tools take PLAIN scalar arguments (currency, strike, days, coins, …) — "
     "not a JSON body. Inputs are public, illustrative parameters only; never send "
     "positions, balances, identity, or counterparty data. Always state that "
-    "results are illustrative model output, not advice, and that booking, "
-    "execution, and custody are out of scope."
+    "results are illustrative model output, not advice, and that booking and "
+    "execution are out of scope."
 )
 
 # A public, illustrative overwriting question — a coin, a tenor, a quantity.

@@ -23,8 +23,7 @@ this earn per year" is the figure a coin-treasury overwriting program tracks.
 Everything here is an EDUCATIONAL ILLUSTRATION over PUBLIC market parameters
 (spot, strike, expiry, vol/premium). It is not advice, a recommendation to
 trade, an execution instruction, or a suitability assessment — there are no
-account, custody, or counterparty inputs. Booking against an ISDA/CSA, execution
-(e.g. FalconX), and custody/collateral (e.g. Anchorage) are out of scope.
+account or counterparty inputs. Booking and execution are out of scope.
 
 Degenerate inputs yield zeroed metrics rather than raising.
 """

@@ -65,7 +65,7 @@ def test_precomputed_fails_below_threshold() -> None:
 
 
 def test_precomputed_boundary_six_passes() -> None:
-    # Threshold is >= 6 (canonical pw-nexus rule).
+    # Threshold is >= 6 (the internal implementation's rule).
     res = FScoreCheck()(_ctx({"f_score": THRESHOLD}))
     assert res.passed is True
     assert res.signal == "average"  # 6 -> >=5 band, not strong

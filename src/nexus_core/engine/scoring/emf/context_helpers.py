@@ -28,9 +28,8 @@ The single layer value this module emits is the **short code** (``"L3"``):
 ``normalize_layer("L3")`` resolves to ``L3_engine`` for Regime-Alignment, and
 ``LAYER_DECAY_THRESHOLDS["L3"]`` resolves for Lambda. One value, both checks.
 
-Faithful port of the layer + sector-ETF + 3-month-return logic in pw-nexus
-(``app/engine/portfolio_engine.py``): ``_classify_layer``, ``MODEL_TICKERS``,
-``_SECTOR_ETF_MAP``, ``_calc_3mo_return``.
+The layer, sector-ETF and 3-month-return logic is ported from the firm's
+internal implementation.
 
 Best-effort throughout: missing/garbage data yields ``None`` / an empty dict
 and never raises. All outputs are for educational and research purposes only —
@@ -166,7 +165,7 @@ class _HistoryProvider(Protocol):
 def _attr_or_key(source: Any, name: str) -> Any:
     """Read ``name`` from a dict-like or attribute-bearing object, else ``None``.
 
-    pw-nexus fundamentals are dataclass-ish objects (``.sector``); nexus-core
+    Internal fundamentals are dataclass-ish objects (``.sector``); nexus-core
     contexts carry plain dicts. Support both so callers don't have to adapt.
     """
     if source is None:
@@ -192,7 +191,7 @@ def sector_for_ticker(ticker: str | None, fundamentals: Any = None) -> str | Non
     Best-effort: reads ``sector`` from ``fundamentals`` (a dict or an object
     exposing ``.sector``). Returns ``None`` when no sector is available — the
     ticker argument is accepted for symmetry / future ticker-keyed maps but is
-    not currently used as a fallback (mirrors pw-nexus, which only has the
+    not currently used as a fallback (mirrors the internal implementation, which only has the
     fundamentals-sourced sector here).
     """
     sector = _clean_str(_attr_or_key(fundamentals, "sector"))

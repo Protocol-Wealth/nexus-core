@@ -2,7 +2,7 @@
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 """NEXUS_ACCESS_MODE=iam: Google ID tokens instead of shared keys.
 
-Stated cases (pw-coordinator, 2026-11-12, "go nexus plan"):
+Stated cases (2026-11-12):
 I1 no token is refused on every path but /health, the /mcp transport included;
 I2 a valid token from an allow-listed service account passes;
 I3 a token for another audience is refused;
@@ -36,7 +36,7 @@ from nexus_core.app import access_gate
 from nexus_core.app.access_gate import NexusAccessGate, validate_access_keys
 
 AUD = "https://nexus-core-internal.test"
-CALLER = "pw-api-service@pwllc-prod.iam.gserviceaccount.com"
+CALLER = "caller@example-project.iam.gserviceaccount.com"
 AUDIT_ID = "11111111-2222-3333-4444-555555555555"
 
 _KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -129,7 +129,7 @@ def test_i3_wrong_audience_is_refused(iam: TestClient) -> None:
 
 
 def test_i4_email_not_on_allowlist_is_refused(iam: TestClient) -> None:
-    t = _token(email="someone-else@pwllc-prod.iam.gserviceaccount.com")
+    t = _token(email="someone-else@example-project.iam.gserviceaccount.com")
     assert iam.get("/api/regime", headers=_bearer(t)).status_code == 401
 
 

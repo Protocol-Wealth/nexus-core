@@ -1015,7 +1015,7 @@ def build_options_router(
 
     @router.get(
         "/crypto/{currency}/regime-overwrite",
-        summary="Regime-conditioned covered-call strike (EMF live regime)",
+        summary="Regime-conditioned covered-call strike (live macro regime)",
     )
     def crypto_regime_overwrite(
         response: Response,
@@ -1030,7 +1030,7 @@ def build_options_router(
         ),
         coins: float = Query(1.0, gt=0, description="Coins overwritten"),
     ) -> dict[str, Any]:
-        """Pick a covered-call strike whose delta is tilted by the LIVE EMF regime."""
+        """Pick a covered-call strike whose delta is tilted by the live macro regime."""
         if regime_engine is None:
             raise HTTPException(status_code=503, detail="Regime engine not configured")
         cur, spot, settlement = _crypto_spot_settlement(deribit, currency)

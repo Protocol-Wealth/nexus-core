@@ -11,9 +11,9 @@ Auth is DeBank's custom ``AccessKey`` header (not ``Authorization``); the key
 comes from ``DEBANK_API_KEY``. Without it, :meth:`is_configured` is ``False`` and
 every getter returns ``None``.
 
-Built by reading the shape of the private pw-api ``src/lib/debank.ts`` reference
-(endpoints, params, response normalisation) and reimplementing in nexus-core's
-sync house style — no code copied, no runtime call to pw-api. Best-effort: bad
+Built by reading the shape of the firm's internal implementation (endpoints,
+params, response normalisation) and reimplementing in nexus-core's sync house
+style: no code copied, no runtime call to it. Best-effort: bad
 address, missing key, or any failure degrades to ``None``/empty rather than raising.
 
 Endpoints used (DeBank Pro v1):

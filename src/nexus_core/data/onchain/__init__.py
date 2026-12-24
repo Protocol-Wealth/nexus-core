@@ -21,10 +21,8 @@ Concrete clients:
   USD prices (by mint) — the practical price source for tokens outside
   CoinGecko's coin-id catalogue.
 
-All live clients need only the core ``httpx`` dependency. Reference libraries for
-future richer direct-RPC readers (``pip install pw-nexus-core[onchain]``):
-
-- web3.py (MIT) — https://github.com/ethereum/web3.py
+All live clients need only the core ``httpx`` dependency. The ``onchain`` extra
+installs web3.py (MIT); no module here imports it.
 """
 
 from .debank import DeBankClient, WalletToken, is_evm_address

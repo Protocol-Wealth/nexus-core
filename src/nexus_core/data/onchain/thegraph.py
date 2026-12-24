@@ -11,7 +11,7 @@ This is **anonymous public on-chain data** — input is a chain + NFT tokenId,
 output is position/pool state. No identity or client linkage. Requires
 ``THEGRAPH_API_KEY`` (free tier ~100K queries/mo, then metered — cache upstream).
 
-Built referencing the pw-onchain subgraph queries (no copy); the gateway is
+Built referencing the firm's internal subgraph queries (no copy); the gateway is
 plain POST GraphQL with the key in the URL path and a ``User-Agent`` header
 (the gateway rejects an absent/default agent).
 """

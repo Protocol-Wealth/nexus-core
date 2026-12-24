@@ -3,7 +3,7 @@
 """Hermetic tests for EMF Check 1 — CROIC.
 
 No network. Builds ``ScoringContext`` instances from fixture dicts and asserts
-the pass / fail / missing-data behaviour ported from pw-nexus.
+the pass / fail / missing-data behaviour ported from the firm's internal implementation.
 """
 
 from __future__ import annotations
