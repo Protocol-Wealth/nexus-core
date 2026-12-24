@@ -29,12 +29,16 @@ def test_optional_dependencies_reference_owned_distribution() -> None:
 
 
 def test_install_guidance_uses_unambiguous_distribution_name() -> None:
-    paths = [ROOT / "README.md", *(ROOT / "src" / "nexus_core").rglob("*.py")]
+    paths = [
+        ROOT / "README.md",
+        *(ROOT / "src" / "nexus_core").rglob("*.py"),
+        *(ROOT / "examples").glob("*.py"),
+    ]
 
     for path in paths:
         text = path.read_text(encoding="utf-8")
-        assert "pip install nexus-core[" not in text, path
-        assert 'pip install "nexus-core[' not in text, path
+        # Any extras spelling of the bare name, not only the two pip forms.
+        assert "nexus-core[" not in text.replace("pw-nexus-core[", ""), path
 
 
 def test_public_install_guidance_uses_runtime_version_placeholder() -> None:
