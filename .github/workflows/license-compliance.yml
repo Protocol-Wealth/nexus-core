@@ -17,53 +17,84 @@ jobs:
   license-scan:
     name: Scan dependency licenses
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v7.0.0
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.12'
           cache: 'pip'
 
       - name: Install pip-licenses
-        # Pinned: 6.0.x reports the full license text for scipy, which embeds
-        # the bundled GCC runtime's "GPL-3.0-or-later WITH GCC-exception-3.1"
-        # notice and trips the substring check below. 5.5.5 is the last
-        # version this check passed with on main (2026-12-02, scipy 1.18.1).
+        # Pinned: 6.0.x embeds full third-party license texts for scipy.
+        # Keep the check fail-closed while honoring GCC-exception-3.1 clauses.
         run: pip install pip-licenses==5.5.5
 
-      - name: Install project dependencies (if pyproject.toml exists)
-        run: |
-          if [ -f pyproject.toml ]; then
-            pip install -e . || echo "No installable package yet"
-          fi
+      - name: Install project dependencies
+        run: pip install -e .
 
       - name: Generate license report
         run: |
-          pip-licenses --format=markdown --output-file=dependency-licenses.md || echo "No deps installed yet"
-          pip-licenses --format=json --output-file=dependency-licenses.json || echo "[]" > dependency-licenses.json
+          pip-licenses --format=markdown --output-file=dependency-licenses.md
+          pip-licenses --format=json --output-file=dependency-licenses.json
 
       - name: Check for forbidden licenses
         run: |
-          python -c "
+          python - <<'PY'
           import json
-          forbidden = ['GPL-3.0', 'GPL-3.0-only', 'GPL-3.0-or-later', 'AGPL-3.0', 'AGPL-3.0-only', 'AGPL-3.0-or-later', 'SSPL', 'SSPL-1.0']
-          with open('dependency-licenses.json') as f:
+          import re
+          import sys
+
+          FORBIDDEN = re.compile(
+              r"\b(?:A?GPL-3\.0(?:-only|-or-later)?|SSPL(?:-1\.0)?)\b",
+              re.IGNORECASE,
+          )
+          ALLOWED_EXCEPTION = re.compile(
+              r"\bWITH\s+GCC-exception-3\.1\b",
+              re.IGNORECASE,
+          )
+
+          def offending_clauses(license_text: str) -> list[str]:
+              clauses = re.split(r"[;\n]+|\s+AND\s+", license_text)
+              bad: list[str] = []
+              for clause in clauses:
+                  if FORBIDDEN.search(clause) and not ALLOWED_EXCEPTION.search(clause):
+                      bad.append(clause.strip())
+              return bad
+
+          # Self-check boundary cases before scanning dependencies.
+          assert offending_clauses("GPL-3.0-or-later WITH GCC-exception-3.1") == []
+          assert offending_clauses("BSD-3-Clause; GPL-3.0-or-later WITH GCC-exception-3.1") == []
+          assert offending_clauses("GPL-3.0-only") != []
+          assert offending_clauses("AGPL-3.0-or-later") != []
+          assert offending_clauses("SSPL-1.0") != []
+
+          with open("dependency-licenses.json", encoding="utf-8") as f:
               deps = json.load(f)
-          violations = [d for d in deps if any(fb in (d.get('License', '') or '') for fb in forbidden)]
+          if not deps:
+              print("ERROR: dependency-licenses.json is empty", file=sys.stderr)
+              sys.exit(1)
+
+          violations = []
+          for dep in deps:
+              lic = (dep.get("License") or "").strip()
+              bad = offending_clauses(lic)
+              if bad:
+                  violations.append((dep["Name"], dep["Version"], lic, bad))
           if violations:
-              print('❌ FORBIDDEN LICENSES DETECTED:')
-              for v in violations:
-                  print(f\"  - {v['Name']} ({v['Version']}): {v['License']}\")
-              exit(1)
-          print(f'✅ All {len(deps)} dependencies pass license check')
-          "
+              print("FORBIDDEN LICENSES DETECTED:", file=sys.stderr)
+              for name, ver, lic, bad in violations:
+                  print(f"  - {name} ({ver}): {lic} -> {bad}", file=sys.stderr)
+              sys.exit(1)
+          print(f"All {len(deps)} dependencies pass license check")
+          PY
 
       - name: Upload license report
         if: always()
-        uses: actions/upload-artifact@v7.0.1
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: license-report
           path: |

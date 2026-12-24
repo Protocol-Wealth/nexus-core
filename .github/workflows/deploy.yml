@@ -62,6 +62,7 @@ jobs:
   deploy:
     name: Build image + canary deploy to Cloud Run
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: gate
     if: >-
       github.ref == 'refs/heads/main' &&
