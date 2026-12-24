@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .tables import reference_bracket_table
+from .tables import DEFAULT_TAX_YEAR, reference_bracket_table
 from .tax import FilingStatus, ordinary_brackets, standard_deduction
 
 _INF = float("inf")
@@ -29,7 +29,7 @@ def bracket_headroom(
     target_rate: float | None = None,
     brackets: list[tuple[float, float]] | None = None,
     std_deduction: float | None = None,
-    year: int = 2026,
+    year: int = DEFAULT_TAX_YEAR,
 ) -> dict[str, Any]:
     """Marginal bracket + room before the next rate (and optionally a target rate).
 

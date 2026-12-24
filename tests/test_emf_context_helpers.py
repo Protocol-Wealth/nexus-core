@@ -69,7 +69,7 @@ class RaisingMarket:
 
 
 class _Fund:
-    """Object with ``.sector`` / ``.industry`` (pw-nexus fundamentals shape)."""
+    """Object with ``.sector`` / ``.industry`` (internal fundamentals shape)."""
 
     def __init__(self, sector: str = "", industry: str = "") -> None:
         self.sector = sector

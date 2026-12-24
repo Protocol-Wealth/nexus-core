@@ -2,15 +2,14 @@
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 """SEC EDGAR Integration.
 
-Wraps edgartools (which includes a built-in MCP server) and Arelle for XBRL
-validation.
+Wraps edgartools for filings; ``fundamentals`` reads SEC companyfacts over
+plain HTTPS.
 
 Third-party libraries:
     - edgartools (MIT) — https://github.com/dgunning/edgartools
-      Accepted into Anthropic's Claude for Open Source program.
-    - Arelle (Apache 2.0) — https://github.com/Arelle/Arelle
-    - sec-parser (MIT) — https://github.com/alphanome-ai/sec-parser
-    - sec-edgar-downloader (MIT) — https://github.com/jadchaar/sec-edgar-downloader
+
+The ``edgar`` extra also installs arelle-release, sec-parser and
+sec-edgar-downloader; no module here imports them.
 
 Install with: ``pip install pw-nexus-core[edgar]``
 """

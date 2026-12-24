@@ -43,8 +43,8 @@ Open an issue with the `enhancement` label. Describe:
 1. **Fork** the repository
 2. **Create a branch** from `main`: `git checkout -b feat/your-feature`
 3. **Write tests** for your changes (we use pytest)
-4. **Run the local gate**: `pytest`, `ruff check src/ tests/`, and
-   `mypy --strict src/nexus_core/`
+4. **Run the local gate**: `pytest`, `ruff check src/ tests/`,
+   `ruff format --check src/ tests/`, and `mypy --strict src/nexus_core/`
 5. **Sign off your commits**: `git commit -s -m "feat: your feature"`
 6. **Push** to your fork and open a PR
 
@@ -104,11 +104,15 @@ Run only unit tests: `pytest -m "not integration and not live and not slow"`
 
 ## Attribution
 
-When adding third-party code or ideas:
-1. Add full copyright notice and license to [NOTICE](NOTICE)
-2. Add full license text to [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)
-3. Add provenance details to [docs/attribution.md](docs/attribution.md)
-4. Update [README.md](README.md) "Built on" section if appropriate
+When adding a dependency:
+1. Check its license in the package's own metadata. GPL-3.0, AGPL-3.0 and SSPL
+   packages are not accepted
+2. Add it, with its license, to [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)
+3. Say where it is used in [docs/attribution.md](docs/attribution.md)
+4. Update the [README.md](README.md) "Credits" section if code imports it
+
+Do not copy third-party source code into this repository. If a change is based
+on someone else's code, say so in the pull request, with its license.
 
 ## Upstream Contributions
 
@@ -124,6 +128,5 @@ Please read our [Code of Conduct](CODE_OF_CONDUCT.md) before contributing.
 
 ## Getting Help
 
-- **Questions:** [GitHub Discussions](https://github.com/Protocol-Wealth/nexus-core/discussions)
-- **Bugs:** [GitHub Issues](https://github.com/Protocol-Wealth/nexus-core/issues)
+- **Questions and bugs:** [GitHub Issues](https://github.com/Protocol-Wealth/nexus-core/issues)
 - **Security issues:** email security@protocolwealthllc.com (see [SECURITY.md](SECURITY.md))

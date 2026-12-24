@@ -2,16 +2,15 @@
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 """EMF Check #2 — Piotroski F-Score (financial-health screen).
 
-Faithful port of the pw-nexus canonical scoring path. The F-Score is a
+Ported from the firm's internal implementation. The F-Score is a
 0-9 integer tally of nine binary fundamental signals (Piotroski, *Value
 Investing: The Use of Historical Financial Statement Information to
 Separate Winners from Losers*, Journal of Accounting Research, 2000).
 
 A ticker passes when the score is **>= 6**.
 
-Computation mirrors ``PortfolioScorer._compute_fscore_from_fundamentals``
-in pw-nexus ``app/engine/portfolio_engine.py`` (the path actually wired
-into live scoring), not the tolerance-augmented standalone calculator.
+Computation mirrors the internal path that is wired into live scoring, not
+the tolerance-augmented standalone calculator.
 The nine signals:
 
   Profitability (4)
@@ -39,13 +38,13 @@ from typing import Any
 from ..checks import CheckResult, ScoringContext
 
 THRESHOLD = 6
-"""Pass when F-Score >= 6 (Piotroski; pw-nexus canonical threshold)."""
+"""Pass when F-Score >= 6 (Piotroski; the internal implementation's threshold)."""
 
 
 def _num(d: dict[str, Any], *keys: str) -> float:
     """Pull the first present numeric field from a statement row.
 
-    Handles the pw-nexus convention where a value may be wrapped as
+    Handles the convention where a value may be wrapped as
     ``{"raw": <number>}`` (provider envelope). Returns ``0.0`` when no
     key is present or convertible, matching the upstream ``_v`` helper.
     """
@@ -72,8 +71,7 @@ def compute_fscore(
     Returns the integer score 0-9, or ``None`` when there is insufficient
     history (fewer than two income statements or balance sheets).
 
-    Mirrors ``_compute_fscore_from_fundamentals`` in pw-nexus
-    ``portfolio_engine.py``. Cash-flow history is optional; an absent cash
+    Ported from the firm's internal implementation. Cash-flow history is optional; an absent cash
     flow row simply fails the two CF-dependent signals.
     """
     incs = income_statements or []
@@ -163,7 +161,7 @@ class FScoreCheck:
 
     Degrades to ``passed=None`` / ``signal="insufficient_data"`` when
     neither a precomputed value nor at least two periods of income and
-    balance-sheet data are available. (pw-nexus marks the missing case
+    balance-sheet data are available. (The internal implementation marks the missing case
     ``passed=False``; the nexus-core contract requires ``passed=None`` for
     missing data, so this port follows the nexus-core contract.)
     """

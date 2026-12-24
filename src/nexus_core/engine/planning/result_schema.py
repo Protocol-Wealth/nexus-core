@@ -6,7 +6,7 @@ The output half of the planning ABI is as load-bearing as the input. Rather than
 hand-maintain a second JSON file that could silently drift from
 :mod:`.analysis`, this module *generates* the Draft-2020-12 schema directly from
 the result dataclasses — so the dataclasses remain the single source of truth and
-drift is structurally impossible. ``pw-api`` (and any adopter) can validate engine
+drift is structurally impossible. A caller (and any adopter) can validate engine
 responses against :func:`roth_conversion_analysis_schema`.
 
 Handles exactly the type vocabulary the result dataclasses use: nested
@@ -281,7 +281,7 @@ def education_vehicle_rules_result_schema() -> dict[str, Any]:
     }
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "https://nexusmcp.site/schemas/education-vehicle-rules-result-0.1.1.json",
+        "$id": "https://nexusmcp.site/schemas/education-vehicle-rules-result-0.1.2.json",
         "title": "EducationVehicleRulesResult",
         "description": "PII-free output of the education_vehicle_rules planning tool.",
         "type": "object",
@@ -289,6 +289,7 @@ def education_vehicle_rules_result_schema() -> dict[str, Any]:
         "required": ["taxYear", "tableVersion", "source", "lastVerified", "rules"],
         "properties": {
             "taxYear": {"type": "integer"},
+            "tableYear": {"type": "integer"},
             "tableVersion": {"type": "string"},
             "source": {"type": "string"},
             "lastVerified": {"type": "string"},
@@ -351,6 +352,7 @@ def income_layering_result_schema() -> dict[str, Any]:
             "stateTaxModeled": {"type": "boolean"},
             "federalTax": _MONEY,
             "stateTax": _MONEY,
+            "stateTaxTableYear": {"type": ["integer", "null"]},
             "stateTaxTableVersion": {"type": ["string", "null"]},
             "stateTaxTableSource": {"type": ["string", "null"]},
             "stateTaxTableLastVerified": {"type": ["string", "null"]},
@@ -459,7 +461,7 @@ def income_layering_result_schema() -> dict[str, Any]:
     }
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "https://nexusmcp.site/schemas/income-layering-result-0.1.3.json",
+        "$id": "https://nexusmcp.site/schemas/income-layering-result-0.1.4.json",
         "title": "IncomeLayeringResult",
         "description": "PII-free output of the income_layering planning tool.",
         "type": "object",

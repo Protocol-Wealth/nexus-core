@@ -265,9 +265,9 @@ def build_server(
 
     @mcp.tool(annotations=_RO_CLOSED)
     def classify_layer(ticker: str, sector: str = "", industry: str = "") -> str:
-        """Classify an asset into its EMF durability layer (L1 Foundation .. L7 Catalyst).
+        """Classify an asset into its durability layer (L1 Foundation .. L7 Catalyst).
 
-        The layer is the structural half of the EMF framework: it sets the λ
+        The layer is the structural half of the scoring framework: it sets the λ
         (decay-constant) ceiling the durability score tests against and the
         target portfolio weight each macro regime assigns to the asset.
 
@@ -1556,7 +1556,7 @@ def _register_crypto_options_tools(
         defensiveness: float = 1.0,
         coins: float = 1.0,
     ) -> str:
-        """Pick a covered-call strike tilted by the LIVE EMF macro regime — defensive (further OTM) in fragile regimes, richer premium in benign ones. defensiveness scales the tilt (0=neutral, 1=default, >1=amplified). Live spot + chain from Deribit. Not advice."""
+        """Pick a covered-call strike tilted by the live macro regime — defensive (further OTM) in fragile regimes, richer premium in benign ones. defensiveness scales the tilt (0=neutral, 1=default, >1=amplified). Live spot + chain from Deribit. Not advice."""
         if regime_engine is None:
             return _err(
                 "crypto_regime_overwrite", "regime engine not configured", filters, disclaimer

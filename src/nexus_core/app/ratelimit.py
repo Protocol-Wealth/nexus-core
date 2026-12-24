@@ -102,13 +102,13 @@ class RateLimitMiddleware:
 def _client_ip(scope: Scope) -> str:
     """Resolve a spoofing-resistant client key for rate limiting.
 
-    This service runs on Cloud Run, fronted by Cloudflare for ``nexusmcp.site``.
+    The firm's deployment runs on Cloud Run, fronted by Cloudflare.
     The previous implementation used the **leftmost** ``X-Forwarded-For`` entry,
     which is client-controlled — an attacker could rotate ``X-Forwarded-For``
     per request and never share a bucket, defeating the limiter. Instead:
 
     1. ``CF-Connecting-IP`` — set by Cloudflare to the real client on the
-       primary (``nexusmcp.site``) path; use it when present.
+       primary path; use it when present.
     2. Otherwise the **rightmost** ``X-Forwarded-For`` entry: trusted
        infrastructure (the Cloud Run frontend) *appends* the caller, so the last
        hop is the real client and any client-prepended fakes sit to its left.

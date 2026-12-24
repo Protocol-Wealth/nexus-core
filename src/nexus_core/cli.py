@@ -5,7 +5,7 @@
 Exposes two run modes:
 
 - ``nexus-core serve`` — the public HTTP API (with the MCP transport mounted),
-  the entrypoint used by the container image and the nexusmcp.site deployment.
+  the entrypoint used by the container image.
 - ``nexus-core mcp`` — the MCP server over stdio, for local clients such as
   Claude Desktop.
 """

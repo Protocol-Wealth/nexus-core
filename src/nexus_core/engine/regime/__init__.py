@@ -4,7 +4,7 @@
 
 Multi-signal regime classification using gold/SPX ratio, real rates, DXY,
 VIX (with hysteresis), credit spreads, bond futures, and optional prediction
-market consensus. See USPTO #64/034,229 for the defensive patent filing.
+market consensus.
 
 Quick start:
 
@@ -19,8 +19,8 @@ Quick start:
 
 The ``RegimeClassifier`` is a pure function of ``RegimeSignals`` + thresholds
 — use it directly if you prefer to own signal fetching. ``RegimeThresholds``
-carries example defaults that should be calibrated to your data sources and
-risk preferences.
+carries Protocol Wealth's published calibration (see ``thresholds.py``);
+re-fit it if your data sources or asset universe differ.
 """
 
 from __future__ import annotations

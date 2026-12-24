@@ -1,7 +1,7 @@
 # Contributors
 
-Nexus Core is maintained by Protocol Wealth, LLC and licensed under Apache 2.0
-with a defensive patent grant. Contributions are credited here by name and
+Nexus Core is maintained by Protocol Wealth, LLC and licensed under Apache-2.0.
+Contributions are credited here by name and
 GitHub handle.
 
 ## Maintainers

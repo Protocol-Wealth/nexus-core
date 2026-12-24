@@ -2,8 +2,8 @@
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 """Tests for the pure Uniswap V3 LP math.
 
-Tick/amount/fee-APR/uncollected-fee vectors are ported from the pw-onchain
-reference oracle (test_lp_analytics_math.py). The impermanent-loss tests are
+Tick/amount/fee-APR/uncollected-fee vectors are ported from the firm's
+internal reference tests. The impermanent-loss tests are
 NEW — the engine implements EXACT IL (amount reconstruction vs a HODL of the
 deposited amounts), not the reference's capped full-range heuristic, so the
 heuristic's 50x-cap vectors do not apply.

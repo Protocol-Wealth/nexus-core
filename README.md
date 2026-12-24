@@ -1,107 +1,179 @@
 # Nexus Core
 
-> Open source regime-adaptive financial analysis engine with MCP tool orchestration.
-
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Patent Pending](https://img.shields.io/badge/Patent-Pending-orange.svg)](https://patentcenter.uspto.gov/applications/64034229)
-[![OIN Member](https://img.shields.io/badge/OIN-Member-green.svg)](https://openinventionnetwork.com)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
-[![Contributions welcome](https://img.shields.io/badge/contributions-welcome-brightgreen.svg)](CONTRIBUTING.md)
-[![GitHub stars](https://img.shields.io/github/stars/Protocol-Wealth/nexus-core?style=social)](https://github.com/Protocol-Wealth/nexus-core)
 
-**Live:** [nexusmcp.site](https://nexusmcp.site) | **Source:** [GitHub](https://github.com/Protocol-Wealth/nexus-core) | **Patent:** [USPTO #64/034,229](https://patentcenter.uspto.gov/applications/64034229)
+Nexus Core is an open-source Python library and self-hostable web service for
+financial calculations: a macro regime classifier, an eight-check company
+scoring method, option pricing, liquidity-pool math, retirement-planning math,
+and cost-basis accounting for digital assets. It serves them as a REST API and
+as Model Context Protocol (MCP) tools, the standard that lets AI assistants
+call outside tools.
+
+It is for developers and advisers who want to read, run, or adapt the
+calculations.
+
+Protocol Wealth LLC, an SEC-registered investment adviser (CRD #335298),
+publishes it and runs its own private deployment. There is no public hosted
+endpoint to rely on: to use Nexus Core, install it and run it yourself.
+
+It is not a product, and it is not investment, tax, or legal advice. It places
+no trades, is built to take de-identified inputs only, and is provided as-is
+under Apache-2.0 with no support commitment.
+
+Patent pending (provisional applications filed). See [PATENTS](PATENTS).
 
 ## Status
 
-This is a reference framework and a starting point, not a production-ready product. It is a work in progress under active, iterative development.
+Under active development. Interfaces can change between releases; [CHANGELOG.md](CHANGELOG.md) records each change.
 
-Adopters are responsible for adding their own PII controls, access control, input validation, authentication, and data-handling boundaries appropriate to their own regulatory and security context before any real or sensitive data touches it. Adopters are also responsible for their own AI-provider data-handling posture; the framework makes no data-retention guarantees.
+What is tested: the calculation engines, the REST routes and the MCP tools are
+covered by the test suite in [`tests/`](tests). CI runs lint, a strict type
+check and the suite with an 80% line-coverage floor on every pull request. To
+run the same checks:
 
-Provided as-is under Apache-2.0. Educational use only — nothing here is investment advice.
+```bash
+pip install -e ".[dev,serve]"
+ruff check src/ tests/
+ruff format --check src/ tests/
+mypy --strict src/nexus_core/
+pytest -q --cov=src/nexus_core --cov-fail-under=80
+```
 
-The code supports a public demo MCP profile and service-key-gated REST/JSON
-calculation endpoints. The deployed configuration is documented in
-[`DEPLOY.md`](DEPLOY.md); verify the live endpoints before relying on their
-current access posture. Browser apps should call their own BFF/API layer so
-Nexus service keys remain server-side.
+What is not provided: user accounts, client records, an audit trail, or a
+review workflow. If you run this with real data you are responsible for your
+own access control, input validation, data handling and retention.
 
-The onchain-accounting substrate is exposed through
-`GET /api/accounting/tools` and `POST /api/accounting/tools/{tool_id}` with
-accounting contract `0.2.0`, with account-scoped FIFO, explicit
-transfer/fee/event treatment, bounded replay,
-calendar holding periods, exact total-basis conservation, method-pinned opening
-snapshots, replay-safe lineage, and structured completeness; see
-[the accounting contract guide](docs/ONCHAIN-ACCOUNTING.md). The same handler
-registry and configured price historian register `price_history`,
-`decode_onchain_events`, `compute_cost_basis`, and `onchain_pnl_report` in the
-native MCP **full** profile. The hosted demo profile excludes accounting tools.
-This is calculation substrate, not an end-to-end client statement or tax-return
-system. Authenticated linkage, exact-artifact review, delivery, and retention
-remain private consumer responsibilities. Release and methodology decisions are
-recorded in [`CHANGELOG.md`](CHANGELOG.md) and the accounting guide.
+## Install
 
-The current options substrate includes the MBOUM equity option expiration/chain
-provider, batch collar screens, and a collar-book realistic-fill layer. The
-engine plus REST/MCP parsers can accept midpoint `net_credit` and either
-explicit `executable_net_credit` or executable leg prices (`call_bid` /
-`put_ask`), then report stock price, shares, fill haircut, executable income,
-and executable annualized yield. This remains an advisor research worksheet, not
-an order surface or advice engine.
+The PyPI distribution is `pw-nexus-core`. The bare `nexus-core` name on PyPI is
+an unrelated project that Protocol Wealth does not maintain.
 
-## What This Is
+```bash
+pip install "pw-nexus-core[serve]"     # the HTTP API and MCP-over-HTTP server
+pip install "pw-nexus-core[mcp]"       # the local stdio MCP server
+pip install pw-nexus-core              # core only: regime and scoring
+```
 
-Nexus Core is the open source foundation of the [Protocol Wealth research engine](https://nexusmcp.site) — a regime-aware financial-analysis and DeFi/market-data engine that exposes its capabilities as a read-only REST API and as MCP (Model Context Protocol) tools. Any MCP-compatible AI client (Claude, GPT, Gemini) can access the public demo tool surface without implementing financial domain logic. Production consumers should use the REST/JSON endpoints through an authenticated service boundary. It is built on FastAPI + FastMCP (Python 3.12, sync `httpx`, `asyncpg`), runs `mypy --strict` + `ruff`, and is deployed on Google Cloud Run behind Cloudflare at [nexusmcp.site](https://nexusmcp.site).
+Other extras: `optimization` (PyPortfolioOpt, Riskfolio-Lib, skfolio),
+`pricing` (QuantLib), `edgar` (edgartools, Arelle, sec-parser,
+sec-edgar-downloader), `market` (yfinance), `ai` (FinRL, transformers, torch;
+heavy), `onchain` (web3), `planning` (adds nothing beyond core), `dev`, and
+`all`.
+[`pyproject.toml`](pyproject.toml) is the source of truth. Some extras install
+libraries that no module imports yet; [docs/attribution.md](docs/attribution.md)
+says which.
 
-Built and tested in production by an SEC-registered RIA (Protocol Wealth LLC, CRD #335298).
+PyPI 1.0.3 is the 2026-10-29 release. Changes listed under Unreleased in
+[CHANGELOG.md](CHANGELOG.md) are on `main` only; to install them:
 
-## Public API
+```bash
+pip install "pw-nexus-core[serve] @ git+https://github.com/Protocol-Wealth/nexus-core.git@main"
+```
 
-The deployed surface is read-only and carries no client data. The native `/mcp`
-transport can run as a public open-source demo endpoint; in production,
-`NEXUS_PUBLIC_MCP_PROFILE=demo` keeps that surface limited to closed-world
-calculation/demo tools. The REST/JSON calculation surfaces (`/api/*` and the
-planning JSON gateway) can be gated with `NEXUS_ACCESS_MODE=restricted` and
-`NEXUS_API_KEYS`, with `pw-api` sending a service bearer key. Remote MCP clients
-may complete a transparent OAuth handshake with no login. Every external
-integration degrades gracefully — to `None`, an empty result, or `503` — when
-its provider key is absent.
+To install a tagged release from source:
 
-For the PW Cash Flow OS + PW Planning Lab + PW Retirement Income Lab direction,
-Nexus Core is the public-safe calculation plane. It can accept de-identified
-planning inputs, optional taxable / traditional / Roth planning buckets, derived
-monthly-close numbers, pre-screened stock symbols, caller-supplied option-chain
-facts, and de-identified public-chain movements under opaque account and
-transaction references. It must not ingest Monarch CSV exports, Seeking Alpha
-workbooks, Schwab order/status files, client-linked custodian rows,
-wallet-to-client mappings, merchant/payee strings, account nicknames, household
-records, advisor/client notes, approval state, release state, or books-and-records
-audit trails. Those production workflows belong in private PWOS / pw-api /
-PWPortal; Nexus should receive only de-identified calculation inputs after
-private ingestion.
+```bash
+pip install "pw-nexus-core[serve] @ git+https://github.com/Protocol-Wealth/nexus-core.git@v1.0.3"
+```
+
+## Quick start
+
+Run the service and call it:
+
+```bash
+pip install "pw-nexus-core[serve]"
+nexus-core serve     # HTTP API and MCP-over-HTTP on port 8080 (binds 0.0.0.0; set HOST to change)
+
+curl http://127.0.0.1:8080/health
+curl http://127.0.0.1:8080/api/regime              # current macro regime
+curl http://127.0.0.1:8080/api/planning/tools      # planning contract and tool ids
+
+# a planning tool (educational, PII-free: send age, never date of birth)
+curl -X POST http://127.0.0.1:8080/api/planning/tools/glide_path \
+  -H 'Content-Type: application/json' \
+  -d '{"currentAge": 40, "retirementAge": 65, "horizonAge": 95,
+       "startEquityWeight": 0.8, "endEquityWeight": 0.4, "shape": "linear"}'
+```
+
+Interactive API docs are at `/docs`, and a setup guide for MCP clients is at
+`/mcp-guide`, both on the server you run.
+
+The other two commands:
+
+```bash
+nexus-core mcp       # MCP server over stdio, for a local MCP client
+nexus-core snapshot  # write one daily benchmark and regime snapshot (needs DATABASE_URL)
+```
+
+In Python, the regime engine is built over data providers:
+
+```python
+from nexus_core.app.main import build_market_provider
+from nexus_core.data.macro import FredMacroData
+from nexus_core.engine.regime import RegimeEngine
+
+engine = RegimeEngine(market_data=build_market_provider(), macro_data=FredMacroData())
+result = engine.classify()
+print(result.to_dict())  # regime code, confidence, per-signal breakdown, rationale
+```
+
+See [`examples/`](examples) for more runnable examples.
+
+### Connecting an MCP client
+
+Any MCP client can connect to a server you run. For a client that reads a
+`.mcp.json` file:
+
+```json
+{
+  "mcpServers": {
+    "nexus-core": {
+      "type": "http",
+      "url": "http://127.0.0.1:8080/mcp/"
+    }
+  }
+}
+```
+
+## What it accepts
+
+Every route and tool is read-only. The planning and accounting gateways are
+built for de-identified inputs: ages instead of dates of birth, opaque account
+and transaction references, aggregated balances. The planning gateway rejects a
+fixed list of identity field names (`IDENTITY_KEYS` in
+`src/nexus_core/app/planning/contract.py`); it does not inspect values, so
+keeping identifying data out of the values is the caller's job.
+
+Each external data integration degrades to `None`, an empty result, or `503`
+when its provider key is absent.
+
+## API
 
 ### Meta
 
 | Endpoint | Description |
 |----------|-------------|
 | `GET /` | Landing page |
-| `GET /health` | Liveness probe (rate-limit exempt) |
-| `GET /health/db` | Database connectivity probe |
+| `GET /health` | Liveness probe (exempt from the rate limit) |
+| `GET /health/db` | Database connectivity probe (rate-limited) |
 | `GET /docs` | Interactive OpenAPI / Swagger UI |
 | `GET /mcp-guide` · `GET /llms.txt` | MCP client setup guide · agent site map (llmstxt.org) |
 | `GET /.well-known/security.txt` | RFC 9116 disclosure pointer |
 | `GET /api/usage` | Provider usage / quota report |
-| `POST /mcp` | Model Context Protocol over HTTP (FastMCP, also stdio). In full mode, `tools/list` = research tools + `health`/`describe`/`get_quotes` + 36 planning tools + four accounting tools; in demo mode, only closed-world demo tools are registered. All tools are read-only |
-| `GET /api/planning/tools` · `POST /api/planning/tools/{id}` | Planning JSON gateway (pw-api and browser clients, contractVersion `0.1.0`, PII-free). Legacy `/mcp/tools` aliases remain for compatibility |
-| `GET /api/accounting/tools` · `POST /api/accounting/tools/{id}` | Restricted REST accounting gateway (contractVersion `0.2.0`; for the revision serving traffic run `gcloud run services describe nexus-core --project pwllc-prod --region us-central1 --format=json \| jq -r '.status.traffic[] \| select(.percent == 100) \| .revisionName'`): `describe`, `price_history`, `decode_onchain_events`, `compute_cost_basis`, and `onchain_pnl_report`. The deployed image registers the four calculation handlers (not the colliding internal `describe`) in native MCP full mode; hosted demo remains unchanged |
+| `POST /mcp` | Model Context Protocol over HTTP (FastMCP; also available over stdio). The `full` profile registers the research tools, `health` / `describe` / `get_quotes`, the planning tools and four accounting tools; the `demo` profile registers only closed-world calculation tools. Call `tools/list` for the current set. All tools are read-only |
+| `GET /api/planning/tools` · `POST /api/planning/tools/{id}` | Planning JSON gateway (PII-free). `GET` returns the contract version and the current tool list; the registry is `src/nexus_core/app/planning/tools.py`. Legacy `/mcp/tools` aliases remain for compatibility |
+| `GET /api/accounting/tools` · `POST /api/accounting/tools/{id}` | REST accounting gateway: `describe`, `price_history`, `decode_onchain_events`, `compute_cost_basis` and `onchain_pnl_report`. `GET` returns the contract version. The four calculation handlers are also registered as MCP tools in the `full` profile |
 
 ### Regime & Scoring
 
 | Endpoint | Description |
 |----------|-------------|
-| `GET /api/regime` | EMF regime classification |
+| `GET /api/regime` | Macro regime classification |
 | `GET /api/regime/signals` | Raw regime signal readings |
-| `GET /api/score/{ticker}` | 8-check EMF durability score (SEC EDGAR fundamentals) |
-| `GET /api/layer/{ticker}` | EMF durability-layer classification (L1..L7) + display name, horizon, λ ceiling, per-regime weights, and the rule that decided it |
+| `GET /api/regime/history` | Stored daily regime classifications (`503` without `DATABASE_URL`) |
+| `GET /api/score/{ticker}` | Eight-check durability score (SEC EDGAR fundamentals) |
+| `GET /api/layer/{ticker}` | Durability-layer classification (L1..L7) + display name, horizon, λ ceiling, per-regime weights, and the rule that decided it |
 | `GET /api/layers` | The published 7-layer durability stack (names, horizons, λ ceilings, regime weights) |
 
 ### Market & Economic Data
@@ -131,7 +203,7 @@ private ingestion.
 | `GET /api/options/crypto/{currency}/collar` | Settlement-aware protective collar (put floor + financing call) |
 | `GET /api/options/crypto/{currency}/covered-call` | Settlement-aware covered-call overwrite illustration (coin yield) |
 | `GET /api/options/crypto/{currency}/covered-call-chain` | Rank live OTM calls by annualized covered-call yield |
-| `GET /api/options/crypto/{currency}/regime-overwrite` | Covered-call strike tilted by the LIVE EMF macro regime |
+| `GET /api/options/crypto/{currency}/regime-overwrite` | Covered-call strike tilted by the current macro regime |
 | `GET /api/options/crypto/{currency}/iv-term-structure` | Near-ATM implied-vol curve across tenors (which expiry pays richest) |
 | `GET /api/options/crypto/{currency}/vol-skew` | Call-side IV + vega by strike (which strike is richest to write) |
 | `POST /api/options/crypto/{currency}/ladder` | Calendar/strike covered-call ladder (coverage, blended yield) |
@@ -152,7 +224,7 @@ private ingestion.
 | `GET /api/solana/price/{mint}` | Solana SPL token USD price (Jupiter, keyless) |
 | `GET /api/solana/prices?mints=` | Batch Solana SPL token USD prices (Jupiter, keyless) |
 | `GET /api/accounting/tools` | Accounting contract/tool discovery for de-identified onchain analysis |
-| `POST /api/accounting/tools/{tool_id}` | Historical pricing, event decoding, FIFO cost basis, and realized-PnL calculations over opaque references; restricted REST plus native MCP full profile in current source |
+| `POST /api/accounting/tools/{tool_id}` | Historical pricing, event decoding, FIFO cost basis, and realized-PnL calculations over opaque references |
 
 ### LP Analytics (Uniswap V3 + Aerodrome Slipstream)
 
@@ -185,7 +257,7 @@ Nexus Core (FastAPI + FastMCP)
 │   ├── Core signals: Gold/SPX vs 200WMA, real rates, DXY, VIX, credit spreads (BBB OAS)
 │   ├── Supplementary: yield curve (2s10s), precious metals
 │   └── 5 regime states (Growth, Transition, Hard Asset, Deflation, Repression)
-├── EMF Scoring (engine/scoring/emf)
+├── Scoring (engine/scoring/emf)
 │   └── 8-check durability scoring + confidence tiers (SEC EDGAR fundamentals)
 ├── Options Pricing (engine/pricing)
 │   └── Black-Scholes price + Greeks, covered-call/CSP/collar overlays,
@@ -204,266 +276,106 @@ Nexus Core (FastAPI + FastMCP)
 │   ├── derivatives/  Deribit
 │   └── onchain/  DeBank, Tatum, The Graph, Merkl, vaults.fyi, DefiLlama, Jupiter
 ├── Persistence (data/db.py, data/snapshots.py)
-│   └── asyncpg → private Cloud SQL (daily benchmark snapshots)
+│   └── asyncpg → PostgreSQL (daily benchmark and regime snapshots)
 ├── Jobs (jobs/daily_snapshot.py)
 └── MCP Tool Registry (mcp/server)
     ├── @mcp.tool() decorator pattern
     └── Pluggable ResponseFilter hooks (adopter-supplied auth / PII / audit)
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the signal ensemble, regime-state table, 8-check definitions, and the `ResponseFilter` tiering hook.
+`emf` in module and path names (for example `engine/scoring/emf`) is the short
+internal name of Protocol Wealth's regime and scoring framework.
 
-## Key Innovations
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the signal ensemble, the
+regime states, the eight scoring checks and the `ResponseFilter` hook.
 
-**Regime Detection** — Signal ensemble maps macroeconomic conditions to regime states, informing asset-specific analysis.
+## Thresholds are published here
 
-**EMF Scoring** — Multi-dimensional 8-check durability assessment combining fundamentals, technicals, momentum, and regime alignment.
+The regime thresholds and the scoring thresholds that Protocol Wealth uses are
+in this repository: `src/nexus_core/engine/regime/thresholds.py` for the regime
+classifier, and the check modules under `src/nexus_core/engine/scoring/emf/`
+for scoring. They were fit to the firm's own signal sources; re-fit them if
+yours differ.
 
-**Exact LP Analytics** — Pure constant-liquidity-market-maker math computes exact impermanent-loss-vs-HODL, fee APR, and total APR (including Merkl rewards) for Uniswap V3 positions.
-
-**MCP Orchestration** — Tools auto-adjust analysis based on detected regime. Any LLM accesses regime-aware insights without domain logic.
-
-## Built on the Shoulders of Giants
-
-Nexus Core stands on a foundation of exceptional open-source projects. We bundle or extend these libraries with full attribution — see [NOTICE](NOTICE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for complete legal notices.
-
-### Portfolio Optimization & Risk Analytics
-- **[PyPortfolioOpt](https://github.com/robertmartin8/PyPortfolioOpt)** (MIT) — Mean-variance, Black-Litterman, HRP
-- **[Riskfolio-Lib](https://github.com/dcajasn/Riskfolio-Lib)** (BSD-3) — 24 convex risk measures, factor models
-- **[empyrical-reloaded](https://github.com/stefan-jansen/empyrical-reloaded)** (Apache 2.0) — Performance metrics (Sharpe, Sortino, VaR)
-- **[pyfolio-reloaded](https://github.com/stefan-jansen/pyfolio-reloaded)** (Apache 2.0) — Professional tear sheets
-- **[skfolio](https://github.com/skfolio/skfolio)** (BSD-3) — scikit-learn portfolio optimization
-- **[ffn](https://github.com/pmorissette/ffn)** (MIT) — Pandas financial functions
-
-### Derivatives Pricing & Fixed Income
-- **[QuantLib](https://github.com/lballabio/QuantLib)** (Modified BSD) — Derivative pricing, yield curves
-- **[FinancePy](https://github.com/domokane/FinancePy)** (MIT) — Numba JIT pricing for bonds/swaps/options
-
-### SEC EDGAR & Financial Data
-- **[edgartools](https://github.com/dgunning/edgartools)** (MIT) — SEC filings as Python objects + built-in MCP server
-- **[Arelle](https://github.com/Arelle/Arelle)** (Apache 2.0) — SEC-certified XBRL validation
-- **[sec-parser](https://github.com/alphanome-ai/sec-parser)** (MIT) — Semantic parsing for LLM pipelines
-- **[sec-edgar-downloader](https://github.com/jadchaar/sec-edgar-downloader)** (MIT) — Bulk filing downloads
-- **[yfinance](https://github.com/ranaroussi/yfinance)** (Apache 2.0) — Market data
-
-### Backtesting & Factor Analysis
-- **[zipline-reloaded](https://github.com/stefan-jansen/zipline-reloaded)** (Apache 2.0) — Event-driven backtesting
-- **[alphalens-reloaded](https://github.com/stefan-jansen/alphalens-reloaded)** (Apache 2.0) — Factor performance analysis
-
-### AI & ML for Finance
-- **[FinRL](https://github.com/AI4Finance-Foundation/FinRL)** (MIT) — Reinforcement learning for portfolios
-- **[FinBERT](https://github.com/ProsusAI/finBERT)** (Apache 2.0) — Financial sentiment classification (via Transformers)
-
-**Huge thanks to every maintainer and contributor of these projects.** Financial software has historically been locked behind proprietary walls — Nexus Core would not exist without the open-source financial ecosystem.
-
-## What's Open vs Private
-
-**Open (Apache 2.0):** Framework architecture, scoring structure, layer model,
-tool pattern, public-safe REST/MCP surfaces, caching patterns, and the
-de-identified onchain price/decoder/FIFO/PnL calculation substrate — **and
-Protocol Wealth's calibrated regime thresholds + scoring values**, which PW
-publishes openly as part of the EMF framework
-([protocolwealthllc.com/framework](https://protocolwealthllc.com/framework)). All
-third-party integrations listed above.
-
-**Private:** API keys, client data, Monarch imports, Schwab/custodian files,
-Seeking Alpha CSV/XLSX imports, wallet-to-client linkage, client-linked raw
-transaction ingestion, household records, advisor/client planning workflows,
-suitability logic, statement/report production, approvals, release workflow,
-books-and-records audit trail, the narrative and research-ingestion pipeline,
-and any client-specific implementation.
-(Calibrations are *not* private — EMF is a published framework. Adopters with
-different signal sources should still re-fit.)
-
-## Installation
-
-> **Package name:** the official PyPI distribution is `pw-nexus-core`. The bare
-> `nexus-core` name on PyPI is an unrelated project and is **not** maintained by
-> Protocol Wealth. Tagged releases are also installable directly from GitHub.
-
-### Full install (all capabilities)
-
-```bash
-pip install "pw-nexus-core[all]==1.0.3"
-```
-
-### Modular installs (reduce dep footprint)
-
-Swap `[all]` for any single extra: `serve` (the public HTTP API + MCP server,
-nexusmcp.site) · `mcp` (local stdio MCP server) · `optimization` (PyPortfolioOpt,
-Riskfolio, skfolio) · `risk` (empyrical, pyfolio, ffn) · `pricing` (QuantLib,
-FinancePy) · `edgar` (edgartools, Arelle, sec-parser) · `market` (yfinance) ·
-`ai` (FinRL, Transformers, torch — heavy) · `backtest` (zipline-reloaded,
-alphalens). Omit the bracket entirely for core only (regime + scoring).
-
-```bash
-pip install "pw-nexus-core[serve]==1.0.3"
-```
-
-### From source
-
-Install the same reviewed tag directly from GitHub:
-
-```bash
-pip install "pw-nexus-core[all] @ git+https://github.com/Protocol-Wealth/nexus-core.git@v1.0.3"
-```
-
-## Quick Start
-
-**Hosted — no install.** The server is live at `nexusmcp.site`. Public liveness
-and docs routes are anonymous; production `/api/*` examples require a service
-API key when the hosted deployment is in restricted mode:
-
-```bash
-curl https://nexusmcp.site/health
-curl -H "Authorization: Bearer $NEXUS_SERVICE_API_KEY" \
-  https://nexusmcp.site/api/regime              # current macro regime
-curl -H "Authorization: Bearer $NEXUS_SERVICE_API_KEY" \
-  https://nexusmcp.site/api/planning/tools      # planning contract + tool ids
-
-# a planning tool (educational, PII-free — send age, never date of birth)
-curl -X POST https://nexusmcp.site/api/planning/tools/glide_path \
-  -H "Authorization: Bearer $NEXUS_SERVICE_API_KEY" \
-  -H 'Content-Type: application/json' \
-  -d '{"currentAge": 40, "retirementAge": 65, "horizonAge": 95,
-       "startEquityWeight": 0.8, "endEquityWeight": 0.4, "shape": "linear"}'
-```
-
-**In Python** — the regime engine is built over data providers:
-
-```python
-from nexus_core.app.main import build_market_provider
-from nexus_core.data.macro import FredMacroData
-from nexus_core.engine.regime import RegimeEngine
-
-engine = RegimeEngine(market_data=build_market_provider(), macro_data=FredMacroData())
-result = engine.classify()
-print(result.to_dict())  # regime code, confidence, per-signal breakdown, rationale
-```
-
-See [`examples/`](examples) for more runnable snippets.
-
-### Run the public API + MCP server
-
-```bash
-pip install -e ".[serve]"
-nexus-core serve     # HTTP API + MCP-over-HTTP — http://127.0.0.1:8080
-nexus-core mcp       # MCP server over stdio (for Claude Desktop)
-nexus-core snapshot  # Write a daily benchmark snapshot to the database
-```
-
-`nexus-core serve` hosts the surface deployed at
-[nexusmcp.site](https://nexusmcp.site): the read-only REST API described above,
-interactive docs at `/docs`, and an MCP endpoint at `/mcp`. In hosted
-production, `/mcp` may remain a public OAuth-compatible demo surface while
-REST/JSON calculation paths are service-key gated. See [DEPLOY.md](DEPLOY.md)
-for the Cloud Run + Cloud SQL + Cloud Scheduler deployment.
-
-### Using with any MCP client
-
-The hosted MCP endpoint is public and read-only, so any MCP-compatible AI client (Claude, GPT, Gemini), or an agent platform such as SmythOS, can register `https://nexusmcp.site/mcp` as a read-only demo MCP server. Some remote clients complete transparent OAuth automatically; there is no user login. Production integrations should call the REST/JSON API through `pw-api` with a service API key. For example, in a `.mcp.json` (or any client config that follows the same shape):
-
-```json
-{
-  "mcpServers": {
-    "nexus-core": {
-      "type": "http",
-      "url": "https://nexusmcp.site/mcp"
-    }
-  }
-}
-```
-
-See the [MCP setup guide](https://nexusmcp.site/mcp-guide) for per-client steps (Claude.ai, Claude Code, Claude Desktop, and other clients) and `tools/list` output.
+API keys, client data and the firm's own workflows are not in this repository.
 
 ## Configuration
 
-All configuration is environment-driven. Every variable is optional; the app
-runs without any of them, with reduced data coverage.
+All configuration is by environment variable. Every variable is optional; the
+service runs without any of them, with reduced data coverage.
 
 | Variable | Effect |
 |----------|--------|
-| `FRED_API_KEY` | Enables `/api/economic/*` and macro precision for `/api/regime` |
-| `MBOUM_API_KEY` | Adds MBOUM as a market-data fallback |
+| `HOST` · `PORT` | Bind address and port for `nexus-core serve` (defaults `0.0.0.0` and `8080`) |
+| `FRED_API_KEY` | Enables `/api/economic/*` and the macro signals for `/api/regime` |
+| `MBOUM_API_KEY` | Adds MBOUM as a market-data fallback and enables the equity option routes |
 | `MARKETSTACK_API_KEY` | Adds MarketStack as a market-data fallback |
 | `COINGECKO_API_KEY` | Raises CoinGecko rate limits (works keyless too) |
-| `EIA_API_KEY` | EIA energy / commodity macro data |
+| `EIA_API_KEY` | EIA energy and commodity macro data |
 | `BEA_API_KEY` | Bureau of Economic Analysis macro data |
 | `DEBANK_API_KEY` | Enables `/api/wallet` (DeBank) |
 | `TATUM_API_KEY` | Enables `/api/chain` and LP uncollected-fee lookups |
 | `VAULTSFYI_API_KEY` | Enables `/api/vaults` (vaults.fyi) |
 | `THEGRAPH_API_KEY` | Enables `/api/lp` (The Graph) |
-| `DATABASE_URL` | Persistence + `/api/benchmarks/history` (`503` when unset) |
-| `MCP_OAUTH_SIGNING_KEY` | Enables stateless transparent OAuth for remote MCP clients; omit locally to keep `/mcp` open |
-| `NEXUS_PUBLIC_MCP_PROFILE` | `full` (default) or `demo`; `demo` keeps hosted native `/mcp` limited to closed-world demo tools |
-| `NEXUS_ACCESS_MODE` | `public` (default) or `restricted`; restricted mode requires a Nexus API key on `/api/*` and planning JSON gateway paths |
-| `NEXUS_API_KEYS` | Comma-separated random raw service keys (at least 32 characters) or `sha256:<64 hex digits>` digests accepted by restricted mode; invalid or empty restricted-mode configuration fails at startup |
-| `NEXUS_RATE_LIMIT_PER_MIN` | Per-IP request budget (default `60`) |
+| `NEXUS_SEC_USER_AGENT` | The `User-Agent` sent to SEC EDGAR. Set it to your own contact string; the default names Protocol Wealth |
+| `DATABASE_URL` | Persistence, `/api/benchmarks/history` and `/api/regime/history` (`503` when unset) |
+| `UPSTASH_REDIS_REST_URL` · `UPSTASH_REDIS_REST_TOKEN` | Read only by the `UpstashCache` helper in `src/nexus_core/data/cache.py`, which the service does not use yet |
+| `MCP_OAUTH_SIGNING_KEY` | Enables stateless OAuth for remote MCP clients; omit it to leave `/mcp` open |
+| `NEXUS_MCP_CLIENT_SECRETS` | Comma-separated secrets (or `sha256:<hex>` digests) for the OAuth `client_credentials` grant; unset turns that grant off |
+| `NEXUS_PUBLIC_MCP_PROFILE` | `full` (default) or `demo`; `demo` limits `/mcp` to closed-world calculation tools |
+| `NEXUS_ACCESS_MODE` | `public` (default), `restricted` or `iam`. `restricted` requires a service key on `/api/*` and the planning gateway paths. `iam` requires a Google-signed ID token from an allow-listed service account on every path except `/health` |
+| `NEXUS_API_KEYS` | For `restricted` mode: comma-separated raw service keys (at least 32 characters) or `sha256:<64 hex digits>` digests. An empty or invalid value fails at startup |
+| `NEXUS_IAM_AUDIENCE` · `NEXUS_IAM_ALLOWED_EMAILS` | For `iam` mode: the expected token audience and the comma-separated service-account emails allowed to call. Both are required in that mode |
+| `NEXUS_RATE_LIMIT_PER_MIN` | Per-IP request budget (default `60`). `/health` and the MCP transport path are exempt |
 | `NEXUS_CORS_ORIGINS` | Comma-separated CORS allow-list (default `*`) |
 
-## Tech Stack
-
-Python 3.12 · FastAPI · FastMCP · `httpx` · `asyncpg` · PostgreSQL (Cloud SQL) · pandas · numpy · scipy · `mypy --strict` · ruff · CI-gated test + lint suite
+A browser application should call its own backend, so a service key never
+reaches the browser.
 
 ## Documentation
 
-- [Live and planned work](https://pwos.app/build) — current surface status and forward lanes; open work is in [GitHub Issues](https://github.com/Protocol-Wealth/nexus-core/issues), which is authoritative
-- [Validation](VALIDATION.md) — latest local gates and live smoke evidence
 - [Changelog](CHANGELOG.md)
 - [Architecture](docs/ARCHITECTURE.md)
-- [Deployment](DEPLOY.md) — running the public API + Cloud Run / Cloud SQL deploy
-- [Public-surface audit](AUDIT.md) — what the deployment exposes (and excludes)
-- [Attribution](docs/attribution.md) — detailed provenance per capability
-- [Contributing](CONTRIBUTING.md)
-- [Code of Conduct](CODE_OF_CONDUCT.md)
-- [Security](SECURITY.md)
+- [Onchain accounting contract](docs/ONCHAIN-ACCOUNTING.md)
+- [Deployment](DEPLOY.md): how Protocol Wealth deploys its own instance
+- [Attribution](docs/attribution.md) and [third-party licenses](THIRD_PARTY_LICENSES.md)
+- [Contributing](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
+- Open work is tracked in [GitHub Issues](https://github.com/Protocol-Wealth/nexus-core/issues)
 
-## Patent & IP
+## Credits
 
-**Patent Pending** — USPTO Application #64/034,229
-"Compliance-First Quantitative Research Engine with Multi-Signal Regime Detection, Systematic Asset Scoring, and AI Tool Orchestration via Model Context Protocol for SEC/FINRA-Regulated Financial Advisory Services"
+Nexus Core does not bundle third-party source code. The libraries its code
+imports:
 
-- [Patent disclosure](docs/PATENT.md) · [USPTO Patent Center](https://patentcenter.uspto.gov/applications/64034229) · [Figure 1 — system drawing (PDF)](docs/PW-PROV-002-FIG1.pdf)
-- Applicant: Protocol Wealth, LLC
-- Inventor: Nicholas Rygiel
-- Filed: April 9, 2026
-- Status: Patent Pending
+- [PyPortfolioOpt](https://github.com/PyPortfolio/PyPortfolioOpt) (MIT): mean-variance, Black-Litterman, HRP, discrete allocation
+- [Riskfolio-Lib](https://github.com/dcajasn/Riskfolio-Lib) (BSD-3-Clause): risk parity and CVaR optimization
+- [edgartools](https://github.com/dgunning/edgartools) (MIT): SEC filings
+- [yfinance](https://github.com/ranaroussi/yfinance) (Apache-2.0): market data
+- [transformers](https://github.com/huggingface/transformers) (Apache-2.0): loads the [FinBERT](https://github.com/ProsusAI/finBERT) sentiment model (Apache-2.0) at run time
+- [FastAPI](https://github.com/fastapi/fastapi) (MIT) and [FastMCP](https://github.com/PrefectHQ/fastmcp) (Apache-2.0): the web service and the MCP server
 
-This patent was filed **defensively** under Apache 2.0. The intent is to establish formal prior art and prevent third parties from patenting these concepts and restricting their use by independent financial advisors. Under Apache 2.0, you receive an automatic, perpetual, royalty-free patent grant. If you sue Protocol Wealth for patent infringement related to this software, your license terminates automatically.
-
-**Open Invention Network (OIN) Member** — Protocol Wealth LLC is a member of the Open Invention Network (OIN), the world's largest patent non-aggression network with 4,100+ members including Google, IBM, Toyota, Meta, Microsoft, and Amazon. [Learn more](https://openinventionnetwork.com/about-us/member-benefits/)
-
-See [PATENTS](PATENTS) for full non-assertion pledge.
+[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) lists every declared
+dependency with its license, and [docs/attribution.md](docs/attribution.md)
+says where each is used and names prior art we learned from. Thank you to the
+maintainers of these projects.
 
 ## License
 
-Apache License 2.0 — see [LICENSE](LICENSE).
-
-Apache 2.0 includes an explicit patent retaliation clause that MIT lacks. If someone sues you for patent infringement related to Nexus, their right to use the software terminates automatically.
-
-**Third-party components retain their original licenses.** See [NOTICE](NOTICE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+Apache License 2.0. See [LICENSE](LICENSE), [NOTICE](NOTICE) and
+[PATENTS](PATENTS). Third-party packages keep their own licenses.
 
 ## Contributing
 
-We welcome contributions. All commits must include a `Signed-off-by:` line certifying agreement with the [Developer Certificate of Origin](https://developercertificate.org/):
+Contributions are welcome. Every commit needs a `Signed-off-by:` line
+certifying the [Developer Certificate of Origin](https://developercertificate.org/):
 
 ```bash
 git commit -s -m "feat: your change"
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for full guidelines.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Related
 
-- **[PWOS Core](https://github.com/Protocol-Wealth/pwos-core)** — Compliance-first AI operating system ([pwos.app](https://pwos.app))
-
-## Links
-
-- **Live App:** [nexusmcp.site](https://nexusmcp.site)
-- [MCP setup guide](https://nexusmcp.site/mcp-guide) · [REST docs](https://nexusmcp.site/docs) · [llms.txt](https://nexusmcp.site/llms.txt)
-- [USPTO Patent Center #64/034,229](https://patentcenter.uspto.gov/applications/64034229)
+- [PWOS Core](https://github.com/Protocol-Wealth/pwos-core): a sibling open-source repository from Protocol Wealth
 - [Protocol Wealth](https://protocolwealthllc.com)
-
----
-
-*Built by [Protocol Wealth LLC](https://protocolwealthllc.com) — SEC-Registered Investment Adviser (CRD #335298)*

@@ -4,7 +4,7 @@
 
 The engine math takes these tables **as arguments** — it never reads a built-in
 dollar figure for a real analysis. That is the design that lets the caller
-(pw-api) snapshot the exact bracket/tier figures used into its Rule 204-2
+snapshot the exact bracket/tier figures used into its Rule 204-2
 retention record, and lets an open-source adopter substitute their own basis.
 
 This module also ships ``reference_*`` factories: an **illustrative current-basis**
@@ -31,6 +31,14 @@ _FILING_STATUSES: tuple[FilingStatus, ...] = (
     "married_separate",
     "head_of_household",
 )
+
+#: The tax year every planning function uses when the caller names none.
+DEFAULT_TAX_YEAR = 2026
+
+#: Last tax year of the OBBBA deduction for seniors. IRS fact sheet "Tax
+#: deductions for working Americans and seniors": "Effective for 2025 through
+#: 2028".
+SENIOR_BONUS_LAST_TAX_YEAR = 2028
 
 
 class TableError(ValueError):
@@ -171,10 +179,23 @@ class BracketTable:
         )
 
     def total_deduction(
-        self, fs: FilingStatus, *, itemized: float | None, n_seniors: int, magi: float
+        self,
+        fs: FilingStatus,
+        *,
+        itemized: float | None,
+        n_seniors: int,
+        magi: float,
+        tax_year: int | None = None,
     ) -> float:
         """Total below-the-line deduction: itemized-or-standard (+ additional 65+
-        standard if not itemizing) + the phased-out OBBBA senior bonus."""
+        standard if not itemizing) + the phased-out OBBBA senior bonus.
+
+        The bonus is zero for a married-separate filer (a married taxpayer must
+        file jointly to claim it) and for a tax year after
+        ``SENIOR_BONUS_LAST_TAX_YEAR``. ``tax_year`` is the year being computed;
+        it defaults to the table's own year, so a caller that uses one table for
+        the later years of a plan passes each year.
+        """
         if itemized is not None:
             base = itemized
         else:
@@ -183,6 +204,9 @@ class BracketTable:
                 + self.additional_std_deduction_per_senior[fs] * n_seniors
             )
         bonus = self.senior_bonus_deduction_per_senior * n_seniors
+        year = self.year if tax_year is None else tax_year
+        if fs == "married_separate" or year > SENIOR_BONUS_LAST_TAX_YEAR:
+            bonus = 0.0
         threshold, rate = self.senior_bonus_phaseout[fs]
         if bonus > 0.0 and magi > threshold:
             bonus = max(0.0, bonus - (magi - threshold) * rate)
@@ -566,6 +590,8 @@ _ADDITIONAL_STD_65_BY_YEAR: dict[int, dict[FilingStatus, float]] = {
 _SENIOR_BONUS_PHASEOUT: dict[FilingStatus, tuple[float, float]] = {
     "single": (75_000.0, 0.06),
     "married_joint": (150_000.0, 0.06),
+    # Never applied: a married-separate filer gets no bonus (see
+    # ``BracketTable.total_deduction``). The wire form needs every filing status.
     "married_separate": (75_000.0, 0.06),
     "head_of_household": (75_000.0, 0.06),
 }
@@ -648,10 +674,13 @@ class ReferenceTaxTableProvider:
     """Built-in illustrative provider for tests, demos, and keyless public tools.
 
     A request for a year with no registered table gets the newest table before
-    it, whose ``year`` / ``source_year`` says which year was used.
+    it, whose ``year`` / ``source_year`` says which year was used. A federal
+    table requested for a year after ``SENIOR_BONUS_LAST_TAX_YEAR`` carries a
+    senior bonus of zero and says so in its ``table_version``.
     """
 
     def bracket_table(self, year: int) -> BracketTable:
+        bonus_ended = year > SENIOR_BONUS_LAST_TAX_YEAR
         year = _registered_year(
             year,
             _REFERENCE_TAX_TABLE_VERSION_BY_YEAR,
@@ -662,12 +691,13 @@ class ReferenceTaxTableProvider:
             ordinary_brackets=deepcopy(_ORDINARY_BRACKETS_BY_YEAR[year]),
             standard_deduction=dict(_STD_DEDUCTION_BY_YEAR[year]),
             additional_std_deduction_per_senior=dict(_ADDITIONAL_STD_65_BY_YEAR[year]),
-            senior_bonus_deduction_per_senior=6_000.0,
+            senior_bonus_deduction_per_senior=0.0 if bonus_ended else 6_000.0,
             senior_bonus_phaseout=dict(_SENIOR_BONUS_PHASEOUT),
             ltcg_breakpoints=dict(_LTCG_BREAKPOINTS_BY_YEAR[year]),
             niit_threshold=dict(_NIIT_THRESHOLD),
             ss_provisional_thresholds=dict(_SS_PROVISIONAL),
-            table_version=_REFERENCE_TAX_TABLE_VERSION_BY_YEAR[year],
+            table_version=_REFERENCE_TAX_TABLE_VERSION_BY_YEAR[year]
+            + ("-no-senior-bonus" if bonus_ended else ""),
             source=_REFERENCE_TAX_TABLE_SOURCE_BY_YEAR[year],
             last_verified=_REFERENCE_TAX_TABLE_LAST_VERIFIED_BY_YEAR[year],
         )
@@ -710,21 +740,25 @@ _REFERENCE_EDUCATION_RULES_LAST_VERIFIED_BY_YEAR: dict[int, str] = {
 }
 
 
-def reference_education_vehicle_rules(tax_year: int = 2026) -> tuple[EducationVehicleRule, ...]:
+def reference_education_vehicle_rules(
+    tax_year: int = DEFAULT_TAX_YEAR,
+) -> tuple[EducationVehicleRule, ...]:
     """Reference 529 / Coverdell / UGMA-UTMA comparison rules.
 
     Source basis checked on 2026-07-07: IRS Topic 310 and Publication 970 for
     Coverdell ESA limits/phaseouts; IRS gift-tax FAQ for the 2026 annual
     gift-tax exclusion. The 529 five-year figure is annual exclusion × 5; review
     Form 709 handling and state-specific limits before using in advice.
+
+    A year with no registered rules gets the newest rules registered before it,
+    and each returned rule's ``tax_year`` says which year that is.
     """
 
-    if tax_year not in _REFERENCE_EDUCATION_RULES_VERSION_BY_YEAR:
-        available = ", ".join(str(y) for y in sorted(_REFERENCE_EDUCATION_RULES_VERSION_BY_YEAR))
-        raise TableError(
-            f"no reference education vehicle rules registered for tax year {tax_year}; "
-            f"available years: {available}"
-        )
+    tax_year = _registered_year(
+        tax_year,
+        _REFERENCE_EDUCATION_RULES_VERSION_BY_YEAR,
+        f"no reference education vehicle rules registered for tax year {tax_year}",
+    )
     version = _REFERENCE_EDUCATION_RULES_VERSION_BY_YEAR[tax_year]
     source = _REFERENCE_EDUCATION_RULES_SOURCE_BY_YEAR[tax_year]
     last_verified = _REFERENCE_EDUCATION_RULES_LAST_VERIFIED_BY_YEAR[tax_year]
@@ -804,7 +838,7 @@ def reference_education_vehicle_rules(tax_year: int = 2026) -> tuple[EducationVe
     )
 
 
-def reference_bracket_table(year: int = 2026) -> BracketTable:
+def reference_bracket_table(year: int = DEFAULT_TAX_YEAR) -> BracketTable:
     """An illustrative current-basis :class:`BracketTable`. Verify before real use."""
     return _REFERENCE_PROVIDER.bracket_table(year)
 
@@ -940,17 +974,39 @@ _REFERENCE_STATE_RATES: dict[str, float] = {
     "IL": 0.0495,
     "MA": 0.05,
     "MI": 0.0425,
-    "NC": 0.045,
+    # North Carolina Department of Revenue, "Tax Rate Schedules"
+    # (https://www.ncdor.gov/taxes-forms/individual-income-tax/tax-rate-schedules):
+    # "For Taxable Years after 2025, the North Carolina individual income tax
+    # rate is 3.99% (0.0399)."
+    "NC": 0.0399,
     "NJ": 0.05525,
     "NY": 0.0685,
-    "OH": 0.035,
+    # Ohio Department of Taxation, draft 2026 IT 1040 instructions ("accurate as
+    # of November 10, 2026"; a draft until the final booklet is published)
+    # (https://dam.assets.ohio.gov/image/upload/tax.ohio.gov/forms/DRAFTS/2026/it1040-booklet-draft.pdf):
+    # "For 2026, Ohio's tax rate applied to taxable nonbusiness income over
+    # $26,050 is 2.75%." Ohio Revised Code 5747.02(A)(3)(c) agrees. The flat
+    # proxy here ignores the band below $26,050.
+    "OH": 0.0275,
     "VA": 0.0575,
 }
 _REFERENCE_RETIREMENT_EXEMPT_STATES: dict[str, tuple[float, int]] = {
     "PA": (0.0307, 59),
     "IL": (0.0495, 0),
-    "MS": (0.044, 59),
+    # Mississippi Department of Revenue, "Tax Rates"
+    # (https://www.dor.ms.gov/general-information): "Tax Year 2026 Excess of
+    # $10,000 of Taxable Income is taxed @ 4%". Its income-tax FAQ: "retirement
+    # income, pensions and annuities are not subject to Mississippi Income tax
+    # if the recipient has met the retirement plan requirements."
+    "MS": (0.04, 59),
     "IA": (0.038, 55),
+}
+# Rows checked again against the state revenue department's own page after the
+# 2026-07-08 pass, with the date. The stored rate changed, so these rows are v2.
+_REFERENCE_STATE_RULE_RECHECKED: dict[str, str] = {
+    "MS": "2026-12-24",
+    "NC": "2026-12-24",
+    "OH": "2026-12-24",
 }
 
 
@@ -962,6 +1018,9 @@ def reference_state_rule(state_code: str) -> StateConversionRule | None:
     documented exempt-past-retirement-age case.
     """
     code = state_code.upper()
+    rechecked = _REFERENCE_STATE_RULE_RECHECKED.get(code)
+    version = "v1" if rechecked is None else "v2"
+    last_verified = "2026-07-08" if rechecked is None else rechecked
     if code in _REFERENCE_RETIREMENT_EXEMPT_STATES:
         rate, age = _REFERENCE_RETIREMENT_EXEMPT_STATES[code]
         return StateConversionRule(
@@ -969,9 +1028,9 @@ def reference_state_rule(state_code: str) -> StateConversionRule | None:
             "exempt_retirement",
             rate=rate,
             retirement_exempt_age=age,
-            table_version=f"state-conversion-reference-2026-{code.lower()}-v1",
+            table_version=f"state-conversion-reference-2026-{code.lower()}-{version}",
             source="Public state-tax retirement-income guidance; simplified conversion-rule mapping",
-            last_verified="2026-07-08",
+            last_verified=last_verified,
         )
     if code in _NO_INCOME_TAX_STATES:
         return StateConversionRule(
@@ -986,9 +1045,9 @@ def reference_state_rule(state_code: str) -> StateConversionRule | None:
             code,
             "flat",
             rate=_REFERENCE_STATE_RATES[code],
-            table_version=f"state-conversion-reference-2026-{code.lower()}-flat-v1",
+            table_version=f"state-conversion-reference-2026-{code.lower()}-flat-{version}",
             source="Public state-tax rate guidance; simplified conversion-rule mapping",
-            last_verified="2026-07-08",
+            last_verified=last_verified,
         )
     return None
 
@@ -1029,11 +1088,13 @@ __all__ = [
     "AcaCliffMode",
     "AcaSituation",
     "BracketTable",
+    "DEFAULT_TAX_YEAR",
     "EducationVehicleRule",
     "FilingStatus",
     "IrmaaTable",
     "IrmaaTier",
     "ReferenceTaxTableProvider",
+    "SENIOR_BONUS_LAST_TAX_YEAR",
     "StateConversionRule",
     "StateTreatment",
     "TableError",

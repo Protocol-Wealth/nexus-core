@@ -8,9 +8,10 @@ reading either repo can see the join.
 - This repo: [`Protocol-Wealth/nexus-core`](https://github.com/Protocol-Wealth/nexus-core) — regime + scoring engine (Python).
 - Sibling: [`Protocol-Wealth/pwos-core`](https://github.com/Protocol-Wealth/pwos-core) — TypeScript compliance primitives, including `@protocolwealthos/disclosure-card` (the disclosure card).
 
-Both are Apache 2.0 + defensive-patent. Both ship reference / placeholder
-configuration; an adopter's production thresholds and policy bindings live
-in the adopter's private estate.
+Both are Apache-2.0. `nexus-core` publishes its regime and scoring thresholds
+in source (`src/nexus_core/engine/regime/thresholds.py` and the check modules
+under `src/nexus_core/engine/scoring/emf/`). An adopter's policy bindings live
+in the adopter's own systems.
 
 ---
 
@@ -73,7 +74,7 @@ limitation language, informed by the structural signal the
 ## Join point 2: `as_of` + provenance → `DisclosureCard.auditTrail`
 
 Both `RegimeResult` and `ScoreResult` now carry an `as_of: date | None`
-field (Tier-2 N3). When set, the call is reproducible from frozen inputs:
+field. When set, the call is reproducible from frozen inputs:
 the same `signals` + same `as_of` produce the same `RegimeResult`; the
 same `ctx` + same `as_of` produce the same `ScoreResult` (and the same
 `ScoreExplanation`). This is the property an SEC exam workflow needs:

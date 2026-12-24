@@ -6,14 +6,15 @@ The Adaptive Structural Advantage Number (ASAN) screen evaluates whether an
 asset has a durable structural moat — and, for software, whether it is
 resilient to AI disruption.
 
-Two scoring paths, faithfully ported from the pw-nexus reference engine:
+Two scoring paths, ported from the firm's internal implementation:
 
 - **SaaS / software** uses the original *ASAN Trinity*: three vulnerability
   markers (low connectivity, seat-based pricing, discretionary spend). A
   ``vulnerability_score`` of 0-3 is computed; ``< 2`` markers passes ("SAFE").
 - **Non-SaaS sectors** use a sector-specific *structural advantage* score:
   three factors per sector, ``0-3`` points, ``>= 2`` passes.
-- **Unclassified sectors** auto-pass (the check is not applicable).
+- **Unclassified sectors** are not evaluated: the result is ``passed=None``
+  (``insufficient_data``), never an automatic pass.
 
 The numeric ``threshold`` on the returned ``CheckResult`` is the structural
 gate ``2.0`` (out of a max of 3). The original descriptive threshold string
@@ -21,8 +22,6 @@ gate ``2.0`` (out of a max of 3). The original descriptive threshold string
 ``details["threshold_desc"]`` since the nexus-core ``CheckResult.threshold``
 field is numeric.
 
-Reference: ``app/engine/asan_models.py`` and
-``PortfolioEngine._check_asan_screen`` / ``check_asan_trinity`` in pw-nexus.
 Lineage: Christensen disruption theory + sector-specific structural analysis.
 """
 
@@ -33,7 +32,7 @@ from typing import Any
 
 from ..checks import CheckResult, ScoringContext
 
-# --- SaaS / ASAN Trinity ticker lists (ported from pw-nexus) ---------------
+# --- SaaS / ASAN Trinity ticker lists (ported from the internal implementation) ---
 
 # Known low-connectivity SaaS (CRUD apps, shallow integrations).
 ASAN_TRINITY_TICKERS: frozenset[str] = frozenset(
@@ -61,7 +60,7 @@ _SAAS_TRINITY_INDUSTRY_KEYWORDS: tuple[str, ...] = (
     "productivity",
 )
 
-# --- Sector classification maps (ported from pw-nexus) ---------------------
+# --- Sector classification maps (ported from the internal implementation) ---
 
 SECTOR_SCORING_MAP: dict[str, str] = {
     "semiconductors": "semiconductor",

@@ -19,9 +19,7 @@ build/
 *.log
 .env
 .env.*
-AUDIT.md
 DEPLOY.md
-VALIDATION.md
 CHANGELOG.md
 CONTRIBUTING.md
 CODE_OF_CONDUCT.md

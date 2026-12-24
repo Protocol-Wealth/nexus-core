@@ -246,3 +246,20 @@ def test_state_treatment_pa_exempt_vs_flat_vs_unmodeled() -> None:
     unmodeled = _run(_contract(), state=None).years[0]
     assert unmodeled.state_tax.modeled is False
     assert unmodeled.state_tax.incremental_state_tax == 0.0
+
+
+def test_a_plan_running_past_2028_loses_the_senior_bonus_in_later_years() -> None:
+    # One 2026 table serves the whole plan. Both spouses are 65 or older in each
+    # year and the income is the same, so the only change between 2028 and 2029 is
+    # the senior deduction ending: 6,000 a person comes back into taxable income.
+    res = _run(
+        _contract(
+            tax_year=2028,
+            intent={"target_rule": "fill_to_irmaa_tier", "years": [2028, 2029]},
+        )
+    )
+    in_2028, in_2029 = res.years
+    assert (in_2028.year, in_2029.year) == (2028, 2029)
+    assert in_2029.ordinary_taxable_ex_conversion - in_2028.ordinary_taxable_ex_conversion == (
+        pytest.approx(12_000.0)
+    )

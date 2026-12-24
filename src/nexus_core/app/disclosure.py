@@ -22,7 +22,8 @@ read-only, model-less, no-client-data public analysis API + MCP tool server:
 ``model.provider`` is ``"none"`` (no LLM in the served path; transformers/torch
 are optional extras, never imported by ``app`` or ``mcp``); data retention is
 zero (anonymous, read-only); PII handling is ``block`` (the planning gateway
-rejects identity-shaped keys). No account or API key is required; the remote MCP
+rejects identity-shaped keys). No user account exists; in restricted access mode
+the REST calculation endpoints require a service API key, and the remote MCP
 transport may use transparent OAuth to satisfy MCP client handshakes. Served at
 ``/.well-known/ai-disclosure.json`` and pointed to from ``llms.txt``.
 
@@ -97,9 +98,10 @@ def render_disclosure_card() -> dict[str, Any]:
             "This deployment runs no language model in its served path — a "
             "deterministic analysis engine and MCP tool server. The 'model' block "
             "is not applicable; any LLM that calls these tools is a separate system.",
-            "Public and read-only: accepts no client data, stores no client prompts "
-            "or outputs, and requires no account or API key. Remote MCP clients "
-            "may complete transparent OAuth with no login.",
+            "Read-only: accepts no client data and stores no client prompts or "
+            "outputs. In restricted access mode the REST calculation endpoints "
+            "require a service API key. Remote MCP clients may complete "
+            "transparent OAuth with no login.",
             "Regime classifications and durability scores are probabilistic labels, "
             "not verdicts, predictions, or guarantees.",
             "External data integrations degrade to null / empty / HTTP 503 when a "

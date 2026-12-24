@@ -2,10 +2,10 @@
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 """Run nexus-core as an MCP server.
 
-Requires (install from the source repo — the bare ``nexus-core`` PyPI name is
-not Protocol Wealth's; a controlled distribution is not yet published)::
+Requires the MCP extra. The distribution is ``pw-nexus-core``; the bare
+``nexus-core`` name on PyPI is an unrelated project::
 
-    pip install "nexus-core[mcp] @ git+https://github.com/Protocol-Wealth/nexus-core.git"
+    pip install "pw-nexus-core[mcp]"
 
 Then::
 

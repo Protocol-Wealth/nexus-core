@@ -18,7 +18,7 @@ or client linkage (that breadth lives in :class:`DeBankClient`; this complements
 it with native balances across chains DeBank does not cover, incl. Solana).
 Requires ``TATUM_API_KEY``.
 
-Built referencing pw-api conventions only (no copy); the Tatum gateway protocol
+Built referencing the firm's internal conventions only (no copy); the Tatum gateway protocol
 is plain JSON-RPC over HTTPS with an ``x-api-key`` header.
 """
 

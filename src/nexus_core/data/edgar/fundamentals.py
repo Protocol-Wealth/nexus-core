@@ -17,15 +17,16 @@ Pipeline
    most-recent-first statement lists, precompute ``croic`` and ``f_score``, and
    return the dict the checks read.
 
-Methodology is a faithful port of the private pw-nexus engine
-(``app/services/sec_edgar.py`` for the companyfacts extraction + CROIC /
-Piotroski computation, ``app/engine/sec_edgar.py`` for the XBRL tag fallback
-chains). The two scoring checks accept *either* a precomputed scalar
+Methodology is ported from the firm's internal implementation (the
+companyfacts extraction, the CROIC / Piotroski computation and the XBRL tag
+fallback chains). The two scoring checks accept *either* a precomputed scalar
 (``croic`` / ``f_score``) *or* raw statement lists, so this builder populates
 both for redundancy.
 
 SEC fair-use policy **requires** a descriptive ``User-Agent`` on every request.
-All requests in this module send :data:`SEC_USER_AGENT`.
+All requests in this module send :data:`SEC_USER_AGENT`, or the value of the
+``NEXUS_SEC_USER_AGENT`` environment variable when that is set. Set it to your
+own name and contact address when you run this code yourself.
 
 Best-effort throughout: any missing data, network failure, or malformed
 payload degrades to ``None`` / empty rather than raising. All outputs are
@@ -35,6 +36,7 @@ educational / analytical, derived from public SEC filings.
 from __future__ import annotations
 
 import logging
+import os
 from typing import Any
 
 import httpx
@@ -44,13 +46,19 @@ from ..http import fetch_json
 logger = logging.getLogger(__name__)
 
 #: SEC fair-use policy requires a descriptive User-Agent identifying the caller.
+#: This is the default; ``NEXUS_SEC_USER_AGENT`` overrides it.
 SEC_USER_AGENT = "nexus-core research@protocolwealthllc.com"
+_USER_AGENT_ENV = "NEXUS_SEC_USER_AGENT"
 
-_HEADERS: dict[str, str] = {
-    "User-Agent": SEC_USER_AGENT,
-    "Accept-Encoding": "gzip, deflate",
-    "Accept": "application/json",
-}
+
+def _headers() -> dict[str, str]:
+    """Headers for a request to the SEC, read per call so the override applies."""
+    return {
+        "User-Agent": os.environ.get(_USER_AGENT_ENV) or SEC_USER_AGENT,
+        "Accept-Encoding": "gzip, deflate",
+        "Accept": "application/json",
+    }
+
 
 _TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 _COMPANY_FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
@@ -59,7 +67,7 @@ _DEFAULT_TIMEOUT = 15.0
 
 #: CROIC pass threshold used by the precomputed convenience flag. The nexus-core
 #: ``CROICCheck`` re-evaluates its own threshold (8% baseline); this mirrors the
-#: pw-nexus ``compute_croic`` 15% "strong" gate purely for the ``croic_passes``
+#: internal implementation's 15% "strong" gate purely for the ``croic_passes``
 #: annotation and is never used by the check itself.
 _CROIC_STRONG_THRESHOLD = 0.15
 
@@ -68,7 +76,7 @@ _FSCORE_THRESHOLD = 6
 
 
 # =============================================================================
-# US-GAAP XBRL concept fallback chains (ported from pw-nexus ALL_TAGS / XBRL_*)
+# US-GAAP XBRL concept fallback chains (ported from the firm's internal implementation)
 # =============================================================================
 
 #: Each logical metric maps to an ordered list of XBRL concept names to try,
@@ -170,7 +178,7 @@ def cik_for_ticker(
     if not symbol:
         return None
     try:
-        payload = fetch_json(_TICKERS_URL, headers=_HEADERS, client=client, timeout=timeout)
+        payload = fetch_json(_TICKERS_URL, headers=_headers(), client=client, timeout=timeout)
     except (httpx.HTTPError, ValueError) as exc:
         logger.debug("SEC ticker map fetch failed: %s", exc)
         return None
@@ -212,7 +220,7 @@ def fetch_company_facts(
     """
     url = _COMPANY_FACTS_URL.format(cik=cik)
     try:
-        payload = fetch_json(url, headers=_HEADERS, client=client, timeout=timeout)
+        payload = fetch_json(url, headers=_headers(), client=client, timeout=timeout)
     except (httpx.HTTPError, ValueError) as exc:
         logger.debug("companyfacts fetch failed for CIK %010d: %s", cik, exc)
         return None
@@ -373,14 +381,14 @@ def _statement_rows(gaap: dict[str, Any], years: list[int]) -> dict[str, list[di
 
 
 # =============================================================================
-# Precomputed scalars (faithful to pw-nexus)
+# Precomputed scalars (ported from the firm's internal implementation)
 # =============================================================================
 
 
 def _precompute_croic(cash_flow: dict[str, Any], balance_sheet: dict[str, Any]) -> float | None:
     """Precompute current-year CROIC = FCF / (equity + debt).
 
-    Faithful to pw-nexus ``enhanced_metrics.calculate_croic`` and the nexus-core
+    Ported from the firm's internal implementation; matches the nexus-core
     ``croic.compute_croic`` (Jan 2026 fix: cash is **not** subtracted from
     invested capital). Returns ``None`` when inputs are missing or invested
     capital is non-positive.
@@ -417,7 +425,7 @@ def _precompute_fscore(
 ) -> int | None:
     """Precompute the 9-point Piotroski F-Score from two-year statement lists.
 
-    Faithful to pw-nexus ``compute_piotroski`` (conservative: a missing signal
+    Ported from the firm's internal implementation (conservative: a missing signal
     scores 0; no-prior-data dilution check passes). Returns ``None`` with fewer
     than two annual income + balance periods.
     """
@@ -607,7 +615,7 @@ def fetch_company_submissions(
     """Fetch SEC submissions metadata for ``cik`` (carries ``sic`` + name), or ``None``."""
     url = _SUBMISSIONS_URL.format(cik=cik)
     try:
-        payload = fetch_json(url, headers=_HEADERS, client=client, timeout=timeout)
+        payload = fetch_json(url, headers=_headers(), client=client, timeout=timeout)
     except (httpx.HTTPError, ValueError) as exc:
         logger.debug("SEC submissions fetch failed for CIK %s: %s", cik, exc)
         return None

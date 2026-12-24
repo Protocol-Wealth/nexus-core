@@ -3,8 +3,8 @@
 """Regime classification thresholds — Protocol Wealth's published calibration.
 
 These defaults are the calibrated values Protocol Wealth runs in production and
-publishes openly as part of the EMF framework (https://protocolwealthllc.com/framework,
-/investing, /thesis, /how-we-work) — **not** arbitrary placeholders. They were fit by
+publishes openly in this file as part of its regime and scoring framework,
+**not** arbitrary placeholders. They were fit by
 backtesting labeled regime periods (2008-09 DEFLATION, 1968-80 HARD_ASSET,
 2011-2024 GROWTH, 2020-22 TRANSITION, 1942-65 REPRESSION).
 

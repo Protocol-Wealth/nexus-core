@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 """
-Nexus Core - Open source regime-adaptive financial analysis engine.
+Nexus Core - open-source financial planning and market-regime calculations.
 
 Copyright 2026 Protocol Wealth, LLC
 Licensed under the Apache License, Version 2.0
-Patent Pending: USPTO Application #64/034,229
+Patent pending (provisional applications filed).
 
 See NOTICE and THIRD_PARTY_LICENSES.md for third-party attributions.
 """

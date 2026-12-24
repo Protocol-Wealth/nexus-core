@@ -29,11 +29,11 @@ in [`DEPLOY.md`](DEPLOY.md).
 
 ## What this is
 
-nexus-core is a public, read-only, **educational** financial-analysis engine
-(Apache-2.0, Python 3.12, FastAPI + FastMCP) deployed at https://nexusmcp.site.
+nexus-core is an open-source, read-only, **educational** financial-calculation
+library and self-hostable service (Apache-2.0, Python 3.12, FastAPI + FastMCP).
 It holds **no client data and no PII**. Nothing here is investment advice.
-Operated by Protocol Wealth, LLC (SEC-registered RIA). Published to PyPI as
-`pw-nexus-core`.
+Published by Protocol Wealth, LLC (SEC-registered RIA), which runs its own
+private deployment. Published to PyPI as `pw-nexus-core`.
 
 Sibling: [`pwos-core`](https://github.com/Protocol-Wealth/pwos-core) — TypeScript
 compliance primitives. **Math + analytical engine lives here; data shapes +
@@ -43,10 +43,11 @@ not port code from those into here, or vice versa.
 
 ### Layout
 
-- `src/nexus_core/app/` — public HTTP API + MCP-over-HTTP deployment. `main.py`
+- `src/nexus_core/app/` — HTTP API + MCP-over-HTTP deployment. `main.py`
   is the `create_app()` factory; one `build_*_router` per module.
 - `src/nexus_core/engine/` — pure analytical engines: `regime/`, `scoring/`
-  (8-check EMF), `pricing/`, `lp/`, `planning/`.
+  (eight checks), `pricing/`, `lp/`, `planning/`. `emf` in module and path
+  names is the short internal name of the regime and scoring framework.
 - `src/nexus_core/data/` — provider clients (`market/`, `macro/`, `edgar/`,
   `derivatives/`, `onchain/`); all sync `httpx`.
 - `src/nexus_core/mcp/server/` — FastMCP tool registry.
@@ -77,8 +78,8 @@ Modular extras are declared in `pyproject.toml` `[project.optional-dependencies]
 and documented in README § Installation.
 
 ```bash
-nexus-core serve     # public HTTP API + MCP-over-HTTP; binds 0.0.0.0:8080 by default
-nexus-core mcp       # MCP server over stdio (Claude Desktop / local clients)
+nexus-core serve     # HTTP API + MCP-over-HTTP; binds 0.0.0.0:8080 by default
+nexus-core mcp       # MCP server over stdio (local MCP clients)
 nexus-core snapshot  # daily benchmark snapshot (Cloud Run Job entrypoint)
 nexus-core --version
 ```
@@ -88,11 +89,12 @@ day's benchmark prices to the database and exits.
 
 No env vars are required; every external integration degrades to `None`/empty/`503`
 when its key is absent. A free `FRED_API_KEY` sharpens the macro signals.
-`MCP_OAUTH_SIGNING_KEY` is optional and only enables the hosted transparent-OAuth
+`MCP_OAUTH_SIGNING_KEY` is optional and only enables the transparent-OAuth
 flow for remote MCP clients; omit it for local open `/mcp`. Access-related vars:
 `NEXUS_PUBLIC_MCP_PROFILE` (`full` default or `demo`), `NEXUS_ACCESS_MODE`
-(`public` default or `restricted`), `NEXUS_API_KEYS` (raw keys or `sha256:<hex>`
-digests). Full optional-variable list is in README § Configuration.
+(`public` default, `restricted` or `iam`), `NEXUS_API_KEYS` (raw keys or
+`sha256:<hex>` digests, for `restricted`), `NEXUS_IAM_AUDIENCE` and
+`NEXUS_IAM_ALLOWED_EMAILS` (both required for `iam`). Full optional-variable list is in README § Configuration.
 
 ### Adding a regime signal, scoring check, HTTP route, or MCP tool
 
@@ -115,8 +117,8 @@ digests). Full optional-variable list is in README § Configuration.
 
 ## Endpoint access
 
-Production Nexus is a split surface. **Do not read it as one answer.** Three
-groups:
+A deployment in `restricted` mode with MCP OAuth enabled is a split surface.
+**Do not read it as one answer.** Three groups:
 
 | group | example | unauthenticated |
 |---|---|---|
@@ -124,39 +126,35 @@ groups:
 | service-key gated | `/api/*`, legacy `/mcp/tools*` | `401 {"error":"unauthorized"}` |
 | native MCP, OAuth | `POST /mcp` | `{"error":"invalid_token"}` **plus** a `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource/mcp"` header |
 
-Hosted native `/mcp` may stay public as a low-risk demo endpoint
-(`NEXUS_PUBLIC_MCP_PROFILE=demo`, transparent OAuth for remote clients). Hosted
 REST/JSON calculation paths (`/api/*`, `/api/planning/tools/*`, and legacy
 `/mcp/tools/*`) are service-key gated with `NEXUS_ACCESS_MODE=restricted` +
-`NEXUS_API_KEYS`; `pw-api` owns the server-to-server key. Browser apps such as
-PWOS/PWPortal should call their own BFF/API routes and must not embed Nexus
-service credentials.
+`NEXUS_API_KEYS`; the calling service holds the key. Browser apps should call
+their own backend routes and must not embed service credentials. With
+`NEXUS_ACCESS_MODE=iam`, every path except `/health` (native `/mcp` included)
+requires a Google-signed ID token from an allow-listed service account.
 
-`src/nexus_core/app/access_gate.py` protects `/api/*` and `/mcp/tools*` whenever
-`NEXUS_ACCESS_MODE=restricted`, which is how production runs. The code default
-is `public`; the deployed environment overrides it. Check the service, not
+`src/nexus_core/app/access_gate.py` applies the mode. The code default is
+`public`; a deployment's environment overrides it. Check the service, not
 `access_mode()`.
 
 **`invalid_token` on `POST /mcp` is not evidence the surface is private.** It is
 the OAuth handshake starting: the `WWW-Authenticate` header points at the
 resource-metadata document, and a remote MCP client that completes the flow gets
-in with no service key and no login. Native MCP is a public demo surface by
-design. Citing that response as proof of privacy misleads an agent about which
+in with no service key and no login. In `public` and `restricted` modes the
+access gate does not cover native MCP. Citing that response as proof of privacy misleads an agent about which
 endpoints actually need credentials.
 
 Do not describe the whole surface as "public, read-only": the posture is
 read-only, and access is split as above.
 
-Private ingestion stays outside this repo. PWOS `/market-data` may ingest
-Seeking Alpha CSV/XLSX screens, Schwab/custodian files, tracking records, and
-client assignments. Nexus may receive only de-identified candidate symbols,
-screened fields, and caller-supplied option-chain facts for public-safe
-calculation.
+Private ingestion stays outside this repo. Nexus may receive only
+de-identified candidate symbols, screened fields, and caller-supplied
+option-chain facts for calculation.
 
 Path catalog and cache notes live in [`README.md`](README.md). MCP endpoint:
-`https://nexusmcp.site/mcp`; the authoritative tool list is `tools/list`. Setup:
-[`/mcp-guide`](https://nexusmcp.site/mcp-guide). Agent site map:
-[`/llms.txt`](https://nexusmcp.site/llms.txt).
+`/mcp` on a running service; the authoritative tool list is `tools/list`. The
+service also serves a setup guide at `/mcp-guide` and an agent site map at
+`/llms.txt`.
 
 New MCP tools: read-only, `ToolAnnotations(read_only_hint=True)`, a rich routing
 docstring, and never embed credentials or env-var names in the description.
@@ -167,39 +165,40 @@ Hard NOs. Each is enforced by review + tooling where possible.
 
 - **No PII or secrets** anywhere — code, tests, fixtures, examples, commit
   messages. Planning inputs are de-identified (age, never date of birth);
-  identity fields are rejected by the gateway.
+  the planning gateway rejects a fixed list of identity field names
+  (`IDENTITY_KEYS` in `src/nexus_core/app/planning/contract.py`).
 - **No public write endpoints / no HTTP-triggered state mutation.** The posture
   is read-only; the only writer is the daily snapshot job.
 - **No AGPL / GPL-3.0 / SSPL dependencies** (the license-compliance Action fails
   the build otherwise).
-- **No AGPL code copied.** OpenBB Platform (AGPL-3.0) and SEC EDGAR Toolkit
-  (AGPL-3.0) are listed as architecture references — see [`NOTICE`](NOTICE) and
-  [`docs/attribution.md`](docs/attribution.md). Patterns may be studied; bytes
+- **No third-party code copied.** The projects under "Prior art we learned
+  from" in [`docs/attribution.md`](docs/attribution.md) may be studied; bytes
   may not be copied. Clean-room re-derivation only.
-- **No client-specific values.** Thresholds, decay constants, regime cutoffs,
-  narrative pipeline logic — see [README § What's Open vs Private](README.md#whats-open-vs-private).
+- **No client-specific values.** The published calibration is in source (see
+  the two bullets on thresholds below); nothing specific to a client belongs
+  here.
 - **Disclaimers come from `disclaimers.py`** — never hand-write one. Every new
   output surface imports the appropriate variant.
 - **Do not weaken the not-advice posture.** Outputs are educational signals, not
   recommendations. Confidence tiers are probabilistic labels, never buy/sell/hold;
   never emit a tier on insufficient evaluated checks.
-- **EMF framework definitions are governed** (regime states, layer model,
+- **The regime and scoring framework's definitions are governed** (regime states, layer model,
   thresholds, 8-check set, confidence tiers). Changing them is an owner
   decision, not a routine edit — stop and ask.
 - **Do not change the calibrated threshold/decay/weight values casually.** These
-  are Protocol Wealth's published EMF calibration (EMF is openly published — see
-  [protocolwealthllc.com/framework](https://protocolwealthllc.com/framework));
-  there is no private companion. `src/nexus_core/engine/regime/thresholds.py` is
+  are Protocol Wealth's published calibration (the values are published in this
+  repository); there is no private companion. `src/nexus_core/engine/regime/thresholds.py` is
   the single source of truth.
 - **Do not add a new regime state.** The 5-state model (Growth / Transition /
-  Hard Asset / Deflation / Repression) is patent-anchored; expanding it requires
+  Hard Asset / Deflation / Repression) is a governed definition; expanding it requires
   architecture-level review, not a contributor PR.
 - **Do not compute scoring across regime states inside a signal module.** Regime
   classification is one stage; scoring composes on top. Keep the stages separate.
-- **No bypassing patent posture.** USPTO #64/034,229 is filed defensively under
-  Apache 2.0. Do not remove the patent-pending notice from `README.md`,
-  `src/nexus_core/__init__.py`, or shields/badges. Do not author claims of a
-  different IP posture in this repo.
+- **Patent wording.** The only patent statement is "Patent pending (provisional
+  applications filed)": one line in `README.md` and one in
+  `src/nexus_core/__init__.py`; [`PATENTS`](PATENTS) names the application and
+  carries the pledge. Do not remove those, add badges, repeat the notice, or
+  author claims of a different IP posture in this repo.
 - **No backwards-compat shims for hypothetical adopters.** This is a scaffold
   framework — adopters take it at the version they fork. Don't add deprecation
   paths or compat layers that aren't load-bearing for current production use.

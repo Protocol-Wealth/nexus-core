@@ -83,12 +83,12 @@ def build_score_router(*, market: MarketDataProvider, regime_engine: RegimeEngin
     router = APIRouter(prefix="/api", tags=["scoring"])
     framework = build_scoring_framework()
 
-    @router.get("/score/{ticker}", summary="EMF 8-check durability score (educational)")
+    @router.get("/score/{ticker}", summary="Eight-check durability score (educational)")
     def score(
         response: Response,
         ticker: str = Path(description="Stock/ETF ticker, e.g. AAPL"),
     ) -> dict[str, Any]:
-        """Run the 8-check EMF durability framework against a public ticker."""
+        """Run the eight-check durability framework against a public ticker."""
         ctx = build_scoring_context(ticker, market=market, regime_engine=regime_engine)
         result = framework.score(ctx, subject=ticker.upper())
         out = format_structured(result)

@@ -56,7 +56,7 @@ from typing import Any
 
 from .healthcare import LongTermCareShock, ltc_shock_cost_by_age, ltc_shock_summary
 from .income_layering import IncomeStream, income_stream_amount, validate_income_streams
-from .tables import reference_bracket_table
+from .tables import DEFAULT_TAX_YEAR, reference_bracket_table
 from .tax import FilingStatus, ordinary_tax, rmd_factor, rmd_start_age
 
 #: DoS / sanity bounds for the public, unauthenticated surface.
@@ -252,7 +252,7 @@ def project_cash_flow(
     income_streams: tuple[IncomeStream, ...] = (),
     current_liabilities: float = 0.0,
     base_year: int | None = None,
-    tax_year: int = 2026,
+    tax_year: int = DEFAULT_TAX_YEAR,
     account_balances: dict[str, float] | None = None,
     account_returns: dict[str, float] | None = None,
     early_withdrawal_penalty_age: float = _DEFAULT_EARLY_WITHDRAWAL_PENALTY_AGE,

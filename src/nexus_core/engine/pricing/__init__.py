@@ -29,8 +29,8 @@
 Everything here is an **educational illustration** over public market parameters
 — not investment advice, a recommendation, or a suitability determination.
 
-For richer fixed-income / exotic pricing, ``pip install pw-nexus-core[pricing]``
-adds QuantLib + FinancePy; the vanilla-option math here needs neither.
+The ``pricing`` extra (``pip install pw-nexus-core[pricing]``) installs QuantLib.
+Nothing in this package imports it; the vanilla-option math here does not need it.
 """
 
 from .black_scholes import Greeks, OptionKind, bs_price, greeks, implied_vol

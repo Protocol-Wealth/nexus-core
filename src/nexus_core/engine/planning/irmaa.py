@@ -79,10 +79,13 @@ def irmaa_headroom(
     factor = (1.0 + inflation) ** years_forward
     projected = [_project_floor(t.magi_floor, factor) for t in table.tiers]
 
-    # Current tier = the highest tier whose projected floor the MAGI clears.
+    # Current tier = the highest tier the MAGI reaches. CMS states each middle
+    # tier as "greater than" its floor, so a MAGI exactly on that floor stays in
+    # the tier below. Only the top tier is "greater than or equal to" its floor.
     current_index = 0
+    top_index = len(projected) - 1
     for i, floor in enumerate(projected):
-        if magi_ex_conversion >= floor:
+        if magi_ex_conversion > floor or (i == top_index and magi_ex_conversion >= floor):
             current_index = i
         else:
             break
@@ -99,7 +102,11 @@ def irmaa_headroom(
         next_tier = table.tiers[current_index + 1]
         step = next_tier.annual_surcharge_per_person - current_tier.annual_surcharge_per_person
         cliff_cost = round(step * per_person, 2)
-        headroom = round(max(0.0, next_floor - buffer - magi_ex_conversion), 2)
+        # A MAGI exactly on the top tier's floor is in the top tier ("greater
+        # than or equal to"), so the last safe dollar is one below that floor.
+        # A middle floor is itself still in the tier below.
+        last_safe = next_floor - 1.0 if current_index + 1 == top_index else next_floor
+        headroom = round(max(0.0, last_safe - buffer - magi_ex_conversion), 2)
 
     return IrmaaHeadroom(
         target_premium_year=target_premium_year,

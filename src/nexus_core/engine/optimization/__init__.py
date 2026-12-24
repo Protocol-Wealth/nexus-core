@@ -29,7 +29,8 @@ import of this module itself does not require either library.
 Third-party libraries:
     - PyPortfolioOpt (MIT) — https://github.com/robertmartin8/PyPortfolioOpt
     - Riskfolio-Lib (BSD-3) — https://github.com/dcajasn/Riskfolio-Lib
-    - skfolio (BSD-3) — https://github.com/skfolio/skfolio (planned)
+
+The ``optimization`` extra also installs skfolio (BSD-3); no module here imports it.
 
 Install with: ``pip install pw-nexus-core[optimization]``
 """

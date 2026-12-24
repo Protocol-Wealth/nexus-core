@@ -2,8 +2,7 @@
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 """edgartools wrapper — structured SEC filing access.
 
-edgartools already ships its own MCP server (accepted into Anthropic's Claude
-for Open Source program). This wrapper adapts its output to the nexus-core
+edgartools already ships its own MCP server. This wrapper adapts its output to the nexus-core
 ``Filing`` dataclass so it composes with the scoring framework and regime
 engine without leaking library-specific types.
 

@@ -2,9 +2,8 @@
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 """EMF Check 1 — CROIC (Cash Return on Invested Capital).
 
-Cash generation quality. Ported faithfully from the private pw-nexus engine
-(``app/engine/data/enhanced_metrics.calculate_croic`` for the computation and
-``app/engine/portfolio_engine._check_croic`` for the threshold / signal logic).
+Cash generation quality. Ported from the firm's internal implementation (the
+computation and the threshold / signal logic).
 
 Methodology
 -----------
@@ -14,11 +13,11 @@ Methodology
   if CapEx is reported as a negative cash outflow it is added, otherwise the
   absolute value is subtracted).
 * Invested Capital ``= Total Equity + Total Debt``. Cash is **not** subtracted
-  (Jan 2026 fix in pw-nexus — subtracting cash overstated CROIC ~2x).
+  (Jan 2026 fix: subtracting cash overstated CROIC ~2x).
 
 Threshold
 ---------
-Baseline pass rule: ``CROIC > 0.08`` (8%). pw-nexus optionally scales this
+Baseline pass rule: ``CROIC > 0.08`` (8%). The internal implementation optionally scales this
 threshold by a per-sector "competitive intensity" multiplier
 (``SECTOR_QUALITY_MULTIPLIERS``). That sector-model layer is *upstream* and not
 yet part of nexus-core's ``ScoringContext``; this check honours a precomputed
@@ -34,12 +33,11 @@ from typing import Any
 
 from ..checks import CheckResult, ScoringContext
 
-#: Baseline CROIC pass threshold (8%). Mirrors pw-nexus
-#: ``portfolio_engine._CROIC_BASELINE_THRESHOLD``.
+#: Baseline CROIC pass threshold (8%), as in the firm's internal implementation.
 BASELINE_THRESHOLD: float = 0.08
 
 #: Field name aliases for raw-statement computation, matching the provider
-#: key variants accepted by pw-nexus ``calculate_croic`` / data adapters.
+#: key variants accepted by the internal implementation's data adapters.
 _OCF_KEYS = (
     "operatingCashFlow",
     "totalCashFromOperatingActivities",
@@ -101,7 +99,7 @@ def compute_croic(
 ) -> float | None:
     """Compute CROIC from a single-period cash-flow and balance-sheet dict.
 
-    Faithful to pw-nexus ``enhanced_metrics.calculate_croic``:
+    Ported from the firm's internal implementation:
 
     * ``FCF = OCF - |CapEx|`` with sign-convention handling.
     * ``Invested Capital = Total Equity + Total Debt`` (cash NOT subtracted).
@@ -118,7 +116,7 @@ def compute_croic(
 
         capex_raw = _extract(cash_flow, _CAPEX_KEYS)
         if capex_raw is None:
-            # No CapEx data — approximate FCF with OCF (pw-nexus fallback).
+            # No CapEx data — approximate FCF with OCF (same fallback as the internal one).
             fcf = ocf
         elif capex_raw < 0:
             # Already a cash outflow: FCF = OCF + capex (capex negative).

@@ -2,8 +2,8 @@
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 """EMF Check 3 — Hurst exponent (trend persistence).
 
-Faithful port of pw-nexus ``_check_hurst`` (``portfolio_engine.py``) plus the
-``calculate_hurst`` Rescaled-Range (R/S) estimator (``enhanced_metrics.py``).
+Ported from the firm's internal implementation: the check plus its
+Rescaled-Range (R/S) estimator.
 
 The Hurst exponent ``H`` classifies the long-memory of a price series:
 
@@ -26,7 +26,7 @@ from ..checks import CheckResult, ScoringContext
 
 __all__ = ["HurstCheck", "compute_hurst"]
 
-# Default R/S analysis parameters (match pw-nexus calculate_hurst).
+# Default R/S analysis parameters (match the internal implementation).
 _MIN_LAGS = 10
 _MAX_LAGS = 100
 # Multi-window analysis: short / mid / long horizons (trading days).
@@ -48,7 +48,7 @@ def compute_hurst(
 ) -> float | None:
     """Hurst exponent via Rescaled Range (R/S) analysis.
 
-    Faithful port of pw-nexus ``calculate_hurst``: log returns, R/S over a
+    Ported from the firm's internal implementation: log returns, R/S over a
     range of lags, log-log linear regression slope, clamped to ``[0, 1]``.
 
     Args:
@@ -128,7 +128,7 @@ def _multi_window_hurst(
     """Multi-window (7/30/90-day) Hurst with momentum-divergence detection.
 
     Primary value is the 90-day Hurst (falls back to 30-day), matching
-    pw-nexus ``_check_hurst``.
+    the internal implementation.
 
     Returns:
         ``(value, momentum_divergence)`` where ``momentum_divergence`` is

@@ -3,7 +3,7 @@
 """Hermetic tests for EMF Check 6 — Regime Alignment.
 
 No network. Builds ScoringContext objects from fixture dicts and asserts the
-pass / fail / missing-data behaviour against the ported pw-nexus thresholds.
+pass / fail / missing-data behaviour against the ported thresholds.
 """
 
 from __future__ import annotations

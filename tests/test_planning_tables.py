@@ -2,7 +2,7 @@
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 """Tests for the injected tax/IRMAA tables + their wire-form parsers.
 
-The ``from_dict`` parsers are the path a caller (pw-api) uses to inject a
+The ``from_dict`` parsers are the path a caller uses to inject a
 snapshotted table over the wire, so they are part of the ABI.
 """
 
@@ -189,6 +189,25 @@ def test_reference_state_rule_covers_s7_retirement_exclusion_states() -> None:
     assert ia.retirement_exempt_age == 55
 
 
+def test_reference_state_rates_rechecked_against_state_revenue_pages() -> None:
+    # The page and sentence relied on sit beside each rate in tables.py.
+    nc = reference_state_rule("NC")
+    ms = reference_state_rule("MS")
+    oh = reference_state_rule("OH")
+    assert nc is not None and nc.rate == 0.0399
+    assert ms is not None and ms.rate == 0.04
+    assert oh is not None and oh.rate == 0.0275
+    for rule in (nc, ms, oh):
+        assert rule.last_verified == "2026-12-24"
+        assert rule.table_version.endswith("-v2")
+
+    # A row that was not re-checked keeps its earlier date and version.
+    az = reference_state_rule("AZ")
+    assert az is not None
+    assert az.last_verified == "2026-07-08"
+    assert az.table_version.endswith("-v1")
+
+
 def test_bracket_table_from_dict_rejects_missing_filing_status() -> None:
     bt = reference_bracket_table(2026)
     wire = _bracket_table_to_wire(bt)
@@ -235,3 +254,30 @@ def test_total_deduction_phases_out_senior_bonus() -> None:
     low = bt.total_deduction("single", itemized=None, n_seniors=1, magi=50_000.0)
     high = bt.total_deduction("single", itemized=None, n_seniors=1, magi=200_000.0)
     assert low > high  # the $6k bonus phases out at high MAGI
+
+
+def test_senior_bonus_is_not_given_to_married_separate_filers() -> None:
+    # IRS fact sheet on the deduction for seniors: taxpayers must "file jointly
+    # if married, to claim the deduction".
+    bt = reference_bracket_table(2026)
+    deduction = bt.total_deduction("married_separate", itemized=None, n_seniors=1, magi=50_000.0)
+    assert deduction == pytest.approx(16_100.0 + 1_650.0)
+
+
+def test_senior_bonus_ends_after_tax_year_2028() -> None:
+    # Same fact sheet: "Effective for 2025 through 2028".
+    assert reference_bracket_table(2028).senior_bonus_deduction_per_senior == 6_000.0
+    later = reference_bracket_table(2029)
+    assert later.senior_bonus_deduction_per_senior == 0.0
+    assert later.table_version != reference_bracket_table(2028).table_version
+    assert later.total_deduction("single", itemized=None, n_seniors=1, magi=50_000.0) == (
+        later.standard_deduction["single"] + later.additional_std_deduction_per_senior["single"]
+    )
+
+    # One table can serve the later years of a plan: the year being computed decides.
+    bt = reference_bracket_table(2026)
+    base = bt.standard_deduction["single"] + bt.additional_std_deduction_per_senior["single"]
+    in_2028 = bt.total_deduction("single", itemized=None, n_seniors=1, magi=50_000.0, tax_year=2028)
+    in_2029 = bt.total_deduction("single", itemized=None, n_seniors=1, magi=50_000.0, tax_year=2029)
+    assert in_2028 == base + 6_000.0
+    assert in_2029 == base

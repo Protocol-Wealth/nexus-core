@@ -50,7 +50,7 @@ _PLANNING_TOOL_DESCRIPTIONS = {
         "Monte Carlo retirement decumulation simulation across return models "
         "(incl. live-regime-aware), with optional spendSchedule shocks, optional "
         "first-class `ltcShock` healthcare-cost stress and same-seed with/without "
-        "shock impact (not combined with `guardrails` in S12 v1), optional "
+        "shock impact (not combined with `guardrails` in this version), optional "
         "de-identified goals funded path-by-path in priority order, "
         "optional Guyton-Klinger dynamic-withdrawal guardrails (pass `guardrails`), "
         "and report diagnostics including Wilson success intervals, depletion "
@@ -233,7 +233,7 @@ _PLANNING_TOOL_DESCRIPTIONS = {
     ),
     "portfolio_xray": (
         "Portfolio X-ray: regime-aware structural diagnostics (concentration, "
-        "diversification, tax-location mix, and EMF regime sensitivity vs the live "
+        "diversification, tax-location mix, and regime sensitivity vs the live "
         "regime) for a de-identified portfolio. JSON request object in `body`."
     ),
     "optimize_allocation": (
@@ -292,7 +292,8 @@ _PLANNING_TOOL_DESCRIPTIONS = {
         "object in `body`."
     ),
     "tax_aware_trim_preview": (
-        "Read-only LTFO and IRA/Roth-first trim proposal (executes no orders): "
+        "Read-only trim proposal, IRA/Roth lots first, then taxable lots by lowest "
+        "estimated tax per dollar raised (executes no orders): "
         "flags 30-day wash-sale windows (IRC §1091) and marks missing taxable "
         "cost basis explicitly without assuming $0. JSON request object in `body`."
     ),
@@ -442,7 +443,7 @@ def build_configured_server(
     the EMF ``score_asset`` (sharing the REST ``/api/score`` context builder +
     framework, so MCP and REST return identical scores), market quotes/history,
     FRED economic series, DefiLlama TVL, the options pricing/overlay + Deribit
-    crypto-option tools, and the 36 planning tools (monte_carlo_decumulation,
+    crypto-option tools, and the planning tools (monte_carlo_decumulation,
     solve_goal, risk_based_guardrails, analyze_goals, project_cash_flow, cashflow_planning_bridge,
     cash_reserve_analysis, budget_pacing_projection, education_funding,
     education_vehicle_rules, income_layering, glide_path, tax_aware_withdrawal,

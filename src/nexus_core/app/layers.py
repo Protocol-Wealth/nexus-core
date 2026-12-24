@@ -56,13 +56,13 @@ def build_layer_router() -> APIRouter:
     """REST router exposing ``GET /api/layer/{ticker}`` + ``GET /api/layers``."""
     router = APIRouter(prefix="/api", tags=["scoring"])
 
-    @router.get("/layers", summary="The published EMF 7-layer durability stack")
+    @router.get("/layers", summary="The published 7-layer durability stack")
     def layers(response: Response) -> dict[str, Any]:
         """The seven durability layers: name, horizon, λ ceiling, regime weights."""
         response.headers["Cache-Control"] = f"public, max-age={_LAYER_TTL}"
         return {"layers": layer_catalog(), "disclaimer": _DISCLAIMER}
 
-    @router.get("/layer/{ticker}", summary="EMF durability-layer classification (educational)")
+    @router.get("/layer/{ticker}", summary="Durability-layer classification (educational)")
     def layer(
         response: Response,
         ticker: str = Path(description="Stock/ETF ticker or crypto pair, e.g. NVDA, BTC-USD"),
@@ -75,7 +75,7 @@ def build_layer_router() -> APIRouter:
             description="Override the asset's industry (skips the SEC fundamentals lookup).",
         ),
     ) -> dict[str, Any]:
-        """Classify a public ticker into its EMF durability layer, with provenance.
+        """Classify a public ticker into its durability layer, with provenance.
 
         Returns the layer code + display name, the durability horizon, the λ
         decay ceiling that applies to the layer, the layer's target weight in

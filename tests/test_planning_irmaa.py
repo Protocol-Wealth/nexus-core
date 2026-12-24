@@ -7,7 +7,13 @@ from __future__ import annotations
 import pytest
 
 from nexus_core.engine.planning import irmaa_headroom
-from nexus_core.engine.planning.tables import IrmaaTable, IrmaaTier
+from nexus_core.engine.planning.analysis import IrmaaHeadroom
+from nexus_core.engine.planning.tables import (
+    FilingStatus,
+    IrmaaTable,
+    IrmaaTier,
+    reference_irmaa_table,
+)
 
 
 def _table(source_year: int = 2025) -> IrmaaTable:
@@ -178,3 +184,44 @@ def test_table_validation() -> None:
                 IrmaaTier(40_000.0, 2.0, 2.0),
             ],
         )
+
+
+@pytest.mark.parametrize(
+    ("filing_status", "middle_floor", "top_floor"),
+    [
+        ("single", 109_000.0, 500_000.0),
+        ("married_joint", 218_000.0, 750_000.0),
+        ("married_separate", 109_000.0, 391_000.0),
+        ("head_of_household", 109_000.0, 500_000.0),
+    ],
+)
+def test_a_magi_exactly_on_a_floor_follows_the_cms_wording(
+    filing_status: FilingStatus, middle_floor: float, top_floor: float
+) -> None:
+    # CMS fact sheet, 2026 Medicare Parts A & B premiums: the base row is "Less
+    # than or equal to $109,000" and the next row starts "Greater than $109,000",
+    # so a MAGI exactly on a middle floor stays in the tier below. Only the top
+    # row reads "Greater than or equal to".
+    table = reference_irmaa_table(filing_status, 2026)
+
+    def at(magi: float) -> IrmaaHeadroom:
+        return irmaa_headroom(
+            table=table,
+            target_premium_year=2026,
+            magi_ex_conversion=magi,
+            per_person=1,
+            inflation=0.0,
+            buffer=0.0,
+        )
+
+    on_middle = at(middle_floor)
+    assert on_middle.current_tier_index == 0
+    assert on_middle.current_annual_surcharge == 0.0
+    assert on_middle.irmaa_safe_headroom == 0.0
+    assert at(middle_floor + 1).current_tier_index == 1
+
+    assert at(top_floor).in_top_tier is True
+    assert at(top_floor - 1).in_top_tier is False
+    # Converting the reported headroom must not land on the top floor.
+    assert at(top_floor - 1).irmaa_safe_headroom == 0.0
+    assert at(top_floor - 2).irmaa_safe_headroom == 1.0

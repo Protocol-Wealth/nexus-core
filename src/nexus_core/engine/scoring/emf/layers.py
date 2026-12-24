@@ -18,7 +18,7 @@ API or MCP consumer could return them. :data:`LAYER_NAMES` and
 
 Note the naming split, which is deliberate and load-bearing: the *code* key for
 layer 4 is ``L4_datatoll`` (that is what ``LAYER_WEIGHTS_BY_REGIME`` and the
-pw-api / pwos bridges key on, and it does not change), while its *display* name
+firm's internal consumers key on, and it does not change), while its *display* name
 is "Data Infrastructure". Surfaces render :data:`LAYER_NAMES`; engines key on
 the code.
 

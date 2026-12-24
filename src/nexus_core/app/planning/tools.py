@@ -95,6 +95,7 @@ from ...engine.planning.regime import (
 )
 from ...engine.planning.roth_analysis import irmaa_premium_year
 from ...engine.planning.tables import (
+    DEFAULT_TAX_YEAR,
     AcaSituation,
     BracketTable,
     IrmaaTable,
@@ -492,7 +493,7 @@ def roth_conversion_tool(body: dict[str, Any]) -> dict[str, Any]:
             years=_as_int(body, "years"),
             retirement_marginal_rate=_as_number(body, "retirementMarginalRate"),
             taxes_paid_from_conversion=taxes_from,
-            year=2026 if year is None else year,
+            year=DEFAULT_TAX_YEAR if year is None else year,
         )
     except ValueError as exc:
         raise PlanningInputError(str(exc)) from exc
@@ -534,7 +535,7 @@ def tax_bracket_headroom_tool(body: dict[str, Any]) -> dict[str, Any]:
             taxable_income=_as_number(body, "taxableIncome"),
             filing_status=filing_status,
             target_rate=float(target) if target is not None else None,
-            year=2026 if year is None else year,
+            year=DEFAULT_TAX_YEAR if year is None else year,
         )
     except ValueError as exc:
         raise PlanningInputError(str(exc)) from exc
@@ -581,7 +582,7 @@ def inherited_ira_analysis_tool(body: dict[str, Any]) -> dict[str, Any]:
             beneficiary_ordinary_income=_as_number(body, "beneficiaryOrdinaryIncome"),
             beneficiary_ordinary_income_by_year=income_by_year,
             filing_status=filing_status,
-            tax_year=2026 if tax_year is None else tax_year,
+            tax_year=DEFAULT_TAX_YEAR if tax_year is None else tax_year,
             years_remaining=10 if years_remaining is None else years_remaining,
             annual_return=_optional_number(body, "annualReturn", 0.0),
             taxable_distribution_ratio=_optional_number(body, "taxableDistributionRatio", 1.0),
@@ -791,7 +792,7 @@ def project_cash_flow_tool(body: dict[str, Any]) -> dict[str, Any]:
             income_streams=_parse_income_streams(body),
             current_liabilities=_optional_number(body, "currentLiabilities", 0.0),
             base_year=base_year,
-            tax_year=2026 if tax_year is None else tax_year,
+            tax_year=DEFAULT_TAX_YEAR if tax_year is None else tax_year,
             account_balances=account_balances,
             account_returns=account_returns,
             early_withdrawal_penalty_age=_optional_number(body, "earlyWithdrawalPenaltyAge", 59.5),
@@ -924,7 +925,7 @@ def income_layering_tool(body: dict[str, Any]) -> dict[str, Any]:
             wage_growth_rate=_optional_number(body, "wageGrowthRate", 0.03),
             spending_inflation_rate=_optional_number(body, "spendingInflationRate", 0.025),
             filing_status=cast(Any, filing_status),
-            tax_year=2026 if tax_year is None else tax_year,
+            tax_year=DEFAULT_TAX_YEAR if tax_year is None else tax_year,
             base_year=base_year,
             social_security=_parse_social_security_income(body),
             spouse_social_security=_parse_social_security_income(body, "spouseSocialSecurity"),
@@ -1898,7 +1899,7 @@ def education_funding_tool(body: dict[str, Any]) -> dict[str, Any]:
 def education_vehicle_rules_tool(body: dict[str, Any]) -> dict[str, Any]:
     """``education_vehicle_rules`` — reference 529/Coverdell/UGMA-UTMA table."""
 
-    tax_year = body.get("taxYear", 2026)
+    tax_year = body.get("taxYear", DEFAULT_TAX_YEAR)
     if isinstance(tax_year, bool) or not isinstance(tax_year, int):
         raise PlanningInputError("taxYear must be an integer")
     try:
@@ -1907,6 +1908,7 @@ def education_vehicle_rules_tool(body: dict[str, Any]) -> dict[str, Any]:
         raise PlanningInputError(str(exc)) from exc
     return {
         "taxYear": tax_year,
+        "tableYear": rules[0].tax_year if rules else tax_year,
         "tableVersion": rules[0].table_version if rules else "empty",
         "source": rules[0].source if rules else "empty",
         "lastVerified": rules[0].last_verified if rules else None,
@@ -2581,7 +2583,7 @@ def _prepare_monte_carlo(
     guardrails = _parse_guardrails(body, spend_cola=float(spend_cola))
     if guardrails is not None and ltc_shock is not None:
         raise PlanningInputError(
-            "ltcShock and guardrails are not combined in S12 v1; run the LTC stress "
+            "ltcShock and guardrails are not combined in this version; run the LTC stress "
             "and Guyton-Klinger guardrail analysis as separate scenarios"
         )
 

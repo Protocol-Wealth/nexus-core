@@ -10,19 +10,14 @@ Email **security@protocolwealthllc.com** with:
 - Affected versions
 - Any proof-of-concept code (if applicable)
 
-We will:
-1. Acknowledge your report within **48 hours**
-2. Confirm the issue and determine severity within **5 business days**
-3. Release a patch and public advisory within **30 days** (faster for critical issues)
-4. Credit you in the advisory unless you prefer to remain anonymous
+Reports are handled on a best-effort basis; no response or fix time is
+committed. This is an as-is open-source project. We credit reporters in the
+advisory unless you ask us not to.
 
 ## Supported Versions
 
-| Version | Supported |
-|---------|-----------|
-| main branch | ✅ Active development |
-| latest release | ✅ Security patches |
-| older releases | ❌ Please upgrade |
+Security fixes are made on the `main` branch and ship in the next release.
+Older releases are not patched; please upgrade.
 
 ## Scope
 
@@ -38,12 +33,8 @@ We will:
 - Issues in third-party dependencies (report upstream)
 - Social engineering
 - Physical security
-- DDoS against protocol wealth infrastructure
+- DDoS against Protocol Wealth infrastructure
 
 ## Bug Bounty
 
 We do not currently operate a paid bug bounty program. We will credit reporters in the security advisory for each fix, unless you ask to remain anonymous.
-
-## PGP
-
-Public key for sensitive reports available on request.

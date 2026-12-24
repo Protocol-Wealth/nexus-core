@@ -84,7 +84,8 @@ def test_mcp_guide_page_served() -> None:
 
 def test_mcp_guide_connection_details() -> None:
     html = render_mcp_guide()
-    assert "nexusmcp.site/mcp" in html  # hosted endpoint
+    assert "http://127.0.0.1:8080/mcp/" in html  # endpoint of a server the reader runs
+    assert "nexusmcp.site" not in html  # the guide no longer sends readers to the demo
     assert "nexus-core mcp" in html  # local stdio command
     assert "claude_desktop_config" in html  # Claude Desktop setup
     assert "not investment, tax, legal, or financial advice" in html.lower()
@@ -186,7 +187,8 @@ def test_landing_has_curl_quickstart() -> None:
     html = render_landing(mcp_enabled=True)
     assert "Try it" in html
     assert "curl" in html
-    assert "Authorization: Bearer $NEXUS_SERVICE_API_KEY" in html
+    assert "curl http://127.0.0.1:8080/api/regime" in html  # a server the reader runs
+    assert "nexusmcp.site" not in html
     assert "/api/planning/tools/glide_path" in html
 
 
@@ -309,6 +311,16 @@ def test_health_exempt_from_rate_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     with TestClient(app) as client:
         statuses = [client.get("/health").status_code for _ in range(5)]
     assert statuses == [200, 200, 200, 200, 200]
+
+
+def test_health_db_is_rate_limited(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Only the exact /health path skips the limiter. /health/db opens a database
+    # connection on each call, so it must count against the caller's budget.
+    monkeypatch.setenv("NEXUS_RATE_LIMIT_PER_MIN", "2")
+    app = create_app(market=_FakeMarket(), macro=_FakeMacro(), enable_mcp=False)
+    with TestClient(app) as client:
+        statuses = [client.get("/health/db").status_code for _ in range(3)]
+    assert statuses == [200, 200, 429]
 
 
 def test_regime_history_503_when_db_unreachable(monkeypatch: pytest.MonkeyPatch) -> None:

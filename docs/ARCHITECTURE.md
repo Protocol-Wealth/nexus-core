@@ -1,11 +1,19 @@
 # Nexus Core Architecture
 
-Nexus Core is a public, read-only, regime-adaptive financial-analysis and
-DeFi/market-data engine. Python 3.12, FastAPI + FastMCP, synchronous `httpx`,
-`asyncpg`. It carries no client data. Local/public-mode REST can run without a
-service credential; the hosted deployment service-key gates `/api/*` and the
-planning/accounting JSON gateways. Hosted native MCP remains a transparent-OAuth
-public demo profile. Every surface is read-only.
+Nexus Core is a read-only financial-calculation and market-data service:
+Python 3.12, FastAPI + FastMCP, synchronous `httpx`, `asyncpg`. It is built to
+take de-identified inputs. With the default access mode (`public`) REST runs
+without a credential; `restricted` mode puts a service key in front of `/api/*`
+and the planning and accounting JSON gateways, and `iam` mode requires a
+Google-signed ID token on every path except `/health` (see
+`app/access_gate.py`). Every surface is read-only.
+
+`emf` in module and path names (for example `engine/scoring/emf`) is the short
+internal name of Protocol Wealth's regime and scoring framework.
+
+The Request Flow, Persistence and Deploy Topology sections describe how
+Protocol Wealth deploys its own instance. Nothing in the code requires that
+platform.
 
 ## Layering
 
@@ -25,13 +33,14 @@ data/            provider adapters (sync httpx)
   edgar/         SEC fundamentals (edgartools wrapper)
   onchain/       debank, tatum, thegraph, merkl, vaultsfyi, defillama, jupiter
   derivatives/   deribit (crypto options)
-  db.py          asyncpg seam to the private market-data Postgres
+  db.py          asyncpg seam to an optional Postgres database
   snapshots.py   daily benchmark-price persistence
+  regime_history.py  daily regime-classification persistence
     │
     ▼
 engine/          pure computation over provider data
   regime/        RegimeEngine — signal ensemble → regime classification
-  scoring/       8-check EMF scoring (emf/ holds croic, fscore, hurst, …)
+  scoring/       eight-check scoring (emf/ holds croic, fscore, hurst, …)
   pricing/       Black-Scholes + options overlays
   lp/            uniswap_v3 — pure CLMM math (tick math, exact IL, fee APR),
                  protocol-agnostic and reused across chains
@@ -48,7 +57,7 @@ app/             FastAPI application factory + routers
   options.py     options pricing + overlays + Deribit crypto options
   accounting/    contract + restricted REST gateway + handler registry
   wallet.py chain.py vaults.py lp.py benchmarks.py snapshots.py
-  access_gate.py service-key middleware for hosted REST/JSON paths
+  access_gate.py access-mode middleware (public, restricted, iam)
   ratelimit.py   in-process per-IP sliding-window limiter
   mcp_mount.py   mounts FastMCP at /mcp; adapts planning/accounting handlers
   mcp_oauth.py   transparent OAuth 2.1 / PKCE shim for remote MCP clients
@@ -73,7 +82,7 @@ is correct because the underlying providers (yfinance, `httpx`) block.
 Client (browser / MCP client)
     │ HTTPS
     ▼
-Cloudflare (nexusmcp.site)        methods rule (GET/POST/OPTIONS only),
+Cloudflare (the firm's domain)    methods rule (GET/POST/OPTIONS only),
     │                             edge rate-limit on cost endpoints,
     │                             respect-origin caching
     ▼
@@ -84,7 +93,7 @@ Cloud Run (nexus-core)
     ├─ RateLimitMiddleware        per-IP sliding window; /health + /mcp exempt;
     │                             client key resolved spoofing-resistantly
     │                             (CF-Connecting-IP, else rightmost XFF, else peer)
-    ├─ NexusAccessGate            hosted `/api/*` service-key boundary
+    ├─ NexusAccessGate            access-mode boundary (service key or ID token)
     ├─ MCPAuthGate               transparent-OAuth gate for native `/mcp` only
     ▼
 FastAPI router  ── REST ──▶  engine + data clients ──▶ JSON (Cache-Control set per route)
@@ -96,8 +105,8 @@ Where a capability is registered on both transports, REST and MCP call the
 **same** engine and provider instances; `/api/score` and the MCP `score_asset`
 tool share one scoring-context builder and framework, so they return identical
 scores. Accounting uses the same handler registry and configured historian on
-restricted REST and native MCP full mode. Demo mode returns before accounting
-registration, so hosted public MCP remains closed-world. Per-route
+REST and in the MCP `full` profile. The `demo` profile returns before accounting
+registration, so it stays closed-world. Per-route
 `Cache-Control` headers are the single source of truth for cache lifetime
 (regime ~15 min, quotes 5 min, history and FRED series 1 hr); Cloudflare is set
 to respect origin.
@@ -109,8 +118,8 @@ to respect origin.
 | Meta | `/health`, `/health/db` (DB connectivity probe), `/` (landing) |
 | Agent/discovery | `/docs`, `/openapi.json`, `/mcp-guide`, `/llms.txt`, `/.well-known/security.txt`, `/.well-known/ai-disclosure.json` |
 | OAuth metadata | `/.well-known/oauth-protected-resource[/mcp]`, `/.well-known/oauth-authorization-server`, `/register`, `/authorize`, `/token` (transparent MCP OAuth) |
-| Regime | `/api/regime`, `/api/regime/signals` |
-| Scoring | `/api/score/{ticker}` (8-check EMF, SEC EDGAR fundamentals), `/api/layer/{ticker}` + `/api/layers` (durability-layer classification + published layer stack) |
+| Regime | `/api/regime`, `/api/regime/signals`, `/api/regime/history` (stored daily classifications; `503` without a database) |
+| Scoring | `/api/score/{ticker}` (eight checks, SEC EDGAR fundamentals), `/api/layer/{ticker}` + `/api/layers` (durability-layer classification + published layer stack) |
 | Market | `/api/market/quote/{symbol}`, `/api/market/history/{symbol}` |
 | Economic | `/api/economic/{series_id}` (FRED) |
 | Options | `/api/options/price`, `/api/options/overlay/{covered-call,cash-secured-put,collar}`, `/api/options/crypto/currencies`, `/api/options/crypto/{currency}/instruments`, `/api/options/crypto/instrument/{instrument_name}` (BTC/ETH inverse + SOL/XRP/TRX/AVAX USDC-linear, Deribit) |
@@ -119,11 +128,11 @@ to respect origin.
 | Vaults | `/api/vaults`, `/api/vaults/chains` (vaults.fyi v2) |
 | LP | `/api/lp/chains`, `/api/lp/uniswap-v3/{chain}/positions?owner=`, `/api/lp/uniswap-v3/{chain}/{token_id}/analytics`, `/api/lp/uniswap-v3/{chain}/{token_id}/vs-benchmark` (ethereum, base, optimism, polygon); `/api/lp/aerodrome/{token_id}/analytics` (Base Slipstream, on-chain RPC) |
 | Solana | `/api/solana/price/{mint}`, `/api/solana/prices?mints=` (Jupiter v3 SPL token USD prices, keyless) |
-| Accounting gateway | `GET /api/accounting/tools`, `POST /api/accounting/tools/{tool_id}` (contract `0.2.0`; for the revision serving traffic run `gcloud run services describe nexus-core --project pwllc-prod --region us-central1 --format=json \| jq -r '.status.traffic[] \| select(.percent == 100) \| .revisionName'`; the same four calculation handlers also register in native MCP full mode in the deployed image) |
+| Accounting gateway | `GET /api/accounting/tools` (returns the contract version), `POST /api/accounting/tools/{tool_id}`; the same four calculation handlers also register as MCP tools in the `full` profile |
 | Benchmarks | `/api/benchmarks`, `/api/benchmarks/series?days=`, `/api/benchmarks/history?days=` |
 | Usage | `/api/usage` (provider quota report) |
 | MCP | `/mcp` (MCP-over-HTTP, FastMCP) |
-| Planning gateway | `GET /api/planning/tools`, `POST /api/planning/tools/{tool_id}` (35 PII-free planning tools, contractVersion `0.1.0`); `/mcp/tools` is the legacy alias |
+| Planning gateway | `GET /api/planning/tools` (returns the contract version and the current tool list), `POST /api/planning/tools/{tool_id}` (PII-free planning tools); `/mcp/tools` is the legacy alias |
 
 ## Regime Engine
 
@@ -145,31 +154,47 @@ without changing the decision when absent (see `RegimeSignals` in
 
 ### Regime States
 
-| Regime | Characteristics | Favored Assets |
-|--------|----------------|----------------|
-| Growth | Expanding economy, low vol | Equities, growth |
-| Transition | Mixed signals, rising uncertainty | Balanced, quality |
-| Hard Asset | Inflation, commodity strength | Energy, commodities |
-| Deflation | Contraction, falling prices | Treasuries, cash |
-| Repression | Negative real rates | Hard assets, BTC |
+| Regime | Characteristics |
+|--------|----------------|
+| Growth | Expanding economy, low vol |
+| Transition | Mixed signals, rising uncertainty |
+| Hard Asset | Inflation, commodity strength |
+| Deflation | Contraction, falling prices |
+| Repression | Negative real rates |
 
-## 8-Check Scoring
+The classifier and its cutoffs are in `engine/regime/classifier.py` and
+`engine/regime/thresholds.py`. The weight the scoring model gives each
+durability layer in each regime is the `LAYER_WEIGHTS_BY_REGIME` table in
+`engine/scoring/emf/regime_alignment.py`. Those weights are inputs to the
+scoring model, published so the method can be inspected. They are not a
+recommendation to buy or hold anything.
 
-1. Durability — persistence through regime changes
-2. Regime Fit — current regime alignment
-3. Momentum — technical trend
-4. Fundamentals — financial health
-5. Valuation — relative value
-6. Entropy — implied vs realized vol
-7. Hurst Exponent — multi-window persistence
-8. Catalyst — near-term events
+## Eight-Check Scoring
+
+`protocol_wealth_checks()` in `engine/scoring/emf/__init__.py` returns the eight
+checks in this order. Each check is a class in a module of that package:
+
+| # | Check | Defined in | Passes when |
+|---|-------|------------|-------------|
+| 1 | CROIC | `croic.py::CROICCheck` | cash return on invested capital is above 8% (`BASELINE_THRESHOLD`) |
+| 2 | F-Score | `fscore.py::FScoreCheck` | the Piotroski F-Score is at least 6 of 9 (`THRESHOLD`) |
+| 3 | Hurst | `hurst.py::HurstCheck` | the Hurst exponent is above 0.55 |
+| 4 | Lambda | `lambda_decay.py::LambdaCheck` | the estimated decay constant is below the layer's ceiling (`LAYER_DECAY_THRESHOLDS`) |
+| 5 | Perez phase | `perez.py::PerezPhaseCheck` | the techno-economic cycle phase is Installation or Deployment |
+| 6 | Regime alignment | `regime_alignment.py::RegimeAlignmentCheck` | the asset's layer has a weight of at least 15% in the current regime (`LAYER_WEIGHTS_BY_REGIME`) |
+| 7 | Sector tailwind | `sector_tailwind.py::SectorTailwindCheck` | the sector's return is above the broad market's over about three months |
+| 8 | Structural advantage | `structural_advantage.py::ASANScreenCheck` | software: fewer than 2 of 3 vulnerability markers; other mapped sectors: at least 2 of 3 structural factors |
+
+A check whose inputs are missing returns `passed=None` (`insufficient_data`)
+instead of a pass or a fail. That includes check 8 for a sector it has no map
+for.
 
 ## Durability Layers
 
 Every asset is classified into one of seven durability layers. The layer is a
 structural input to scoring: it sets the λ (decay-constant) ceiling the Lambda
-check tests against (`LAYER_DECAY_THRESHOLDS`) and the target portfolio weight
-each regime assigns to the asset (`LAYER_WEIGHTS_BY_REGIME`).
+check tests against (`LAYER_DECAY_THRESHOLDS`) and the model weight each regime
+gives the layer (`LAYER_WEIGHTS_BY_REGIME`).
 
 | Code | Key | Name | Horizon | λ ceiling |
 |------|-----|------|---------|-----------|
@@ -214,6 +239,20 @@ add valuation/IL/fee analytics when prices are supplied. Arbitrum is not
 supported: its published subgraph ID uses a schema incompatible with the V3 shape
 this client decodes.
 
+`/api/lp/aerodrome/{token_id}/analytics` brings the same engine to Aerodrome
+Slipstream on Base — a Uniswap-V3 CLMM sibling. No Slipstream subgraph exists on
+The Graph, so `data/onchain/slipstream.py` reads position state directly on-chain
+via Tatum RPC (NFPM `positions` → CLFactory `getPool` → CLPool `slot0` → token
+`decimals`/`symbol`). In this on-chain-only mode (`data_mode: onchain_rpc`) it
+reports value, in-range status, token amounts, and uncollected fees; impermanent
+loss, fee APR, and AERO gauge reward APR require an indexer (Envio) and are
+reported null/zero.
+
+`/api/lp/uniswap-v3/{chain}/{token_id}/vs-benchmark` extends the analytics with a
+side-by-side comparison against the hold-strategy benchmark returns (from
+`engine/benchmarks.py`) over a window, so a position's realized PnL can be read
+against simply having held the underlying.
+
 ## Onchain Accounting Engine
 
 `engine/accounting/` contains the public-safe P0-P4 calculation substrate:
@@ -223,24 +262,21 @@ FIFO lot/cost-basis math, and realized-PnL aggregation. The separate
 identity-shaped keys, validates request shapes with pydantic, preserves unknown
 price/basis values as unknown, and attaches canonical disclaimers.
 
-The deployed transport is `GET /api/accounting/tools` plus
-`POST /api/accounting/tools/{tool_id}`, protected by the hosted REST service-key
-gate. Current source also adapts the same handler registry into native MCP full
-mode. `create_app()` injects one configured price historian into both transports;
+The REST transport is `GET /api/accounting/tools` plus
+`POST /api/accounting/tools/{tool_id}`, behind the access gate when one is
+configured. The same handler registry is adapted into the MCP `full` profile. `create_app()` injects one configured price historian into both transports;
 the adapter applies the same recursive identity scan, contract/disclaimer
 envelope, and stable input-error mapping. The MCP server retains its top-level
 `describe` tool and reports the four accounting calculation tools under an
 `accounting` category; it does not register accounting's internal `describe`.
-Demo mode registers none of these tools, so the production demo profile is
-unchanged.
-Deployed contract `0.2.0` adds account-scoped FIFO, explicit transfer and
+The `demo` profile registers none of these tools.
+Contract `0.2.0` adds account-scoped FIFO, explicit transfer and
 fee treatment, calendar holding periods, full-history/opening-state report replay,
 authoritative basis conservation, method-pinned opening snapshots, replay-safe
 lineage, and structured completeness. Unit-only legacy opening lots remain
-calculable but explicitly incomplete. Private custodian ingestion,
+calculable but explicitly incomplete. Ingestion of account records,
 wallet-to-client mapping, statement construction, tax-return preparation,
-approval, release, and retention remain outside this repo. Technical issue #260
-is complete; private consumer epic `pw-api#789` owns those private controls.
+approval, release, and retention are outside this repository.
 The 2026-07-17 CCO/CIO/CTO decision approved methodology 2.0/FIFO for
 operational use, so complete bounded calculations may report
 `statement_ready=true`; post-deployment review is evidence, not a runtime gate.
@@ -248,13 +284,13 @@ operational use, so complete bounded calculations may report
 ## Planning Engine
 
 `engine/planning/` holds pure, PII-free planning primitives exposed through both
-native MCP and the REST planning gateway. The current handler registry has 34
-tools spanning Monte Carlo and deterministic cash flow, goals and education,
+native MCP and the REST planning gateway. The handler registry
+(`app/planning/tools.py`) spans Monte Carlo and deterministic cash flow, goals and education,
 income/withdrawal/tax analysis, Social Security and inherited IRA analysis,
 historical/performance/risk context, allocation and rebalancing, Roth/IRMAA
 analysis, and report-input assembly. The authoritative current list is the
-gateway discovery response (`GET /api/planning/tools`,
-`app/planning/gateway.py:61`) — query the running service, not a doc.
+gateway discovery response (`GET /api/planning/tools`): query the running
+service, not a document.
 
 The gateway (`app/planning/gateway.py`) rejects identity-shaped keys anywhere in
 the request body and echoes `contractVersion: "0.1.0"` on success. The composite
@@ -303,20 +339,6 @@ inflation-adjusted draw is reduced by active benefits, with surplus retained.
 Both people share one return path per trial. This version supports static spending only and excludes survivor
 transfers, spending changes at death and taxes.
 
-`/api/lp/aerodrome/{token_id}/analytics` brings the same engine to Aerodrome
-Slipstream on Base — a Uniswap-V3 CLMM sibling. No Slipstream subgraph exists on
-The Graph, so `data/onchain/slipstream.py` reads position state directly on-chain
-via Tatum RPC (NFPM `positions` → CLFactory `getPool` → CLPool `slot0` → token
-`decimals`/`symbol`). In this on-chain-only mode (`data_mode: onchain_rpc`) it
-reports value, in-range status, token amounts, and uncollected fees; impermanent
-loss, fee APR, and AERO gauge reward APR require an indexer (Envio) and are
-reported null/zero.
-
-`/api/lp/uniswap-v3/{chain}/{token_id}/vs-benchmark` extends the analytics with a
-side-by-side comparison against the hold-strategy benchmark returns (from
-`engine/benchmarks.py`) over a window, so a position's realized PnL can be read
-against simply having held the underlying.
-
 ## Benchmarks Engine
 
 `engine/benchmarks.py` derives base-100 hold-strategy return series and
@@ -335,23 +357,24 @@ enrich Tatum's Solana native-balance read with USD figures.
 
 ## Persistence
 
-The public surface is read-only over external APIs. The one persistence seam is
-`data/db.py` — async `asyncpg` access to a private Cloud SQL
-instance (Postgres 16, private-IP-only on a VPC network, backups +
-deletion protection). It is reachable only from inside the VPC, never from the
-public internet, and is configured by `DATABASE_URL`. When that variable is
+The service is read-only over external APIs. The one persistence seam is
+`data/db.py`: async `asyncpg` access to a Postgres database configured by
+`DATABASE_URL`. In the firm's deployment that is a Cloud SQL instance (Postgres
+16) with a private IP only, reachable from inside its VPC. When the variable is
 unset, `db.is_configured()` is `False` and callers no-op, so the service runs
-unchanged without a database (`/api/benchmarks/history` and `/health/db` report
-unconfigured rather than failing).
+unchanged without a database (`/api/benchmarks/history`, `/api/regime/history`
+and `/health/db` report unconfigured rather than failing).
 
 `data/snapshots.py` stores one `benchmark_snapshots` row per day (raw BTC/ETH/SOL/
 USDC USD prices as JSONB). The table is created on demand and writes upsert on
 `snapshot_date`, so re-running a day is idempotent. Return series and
 compositions are derived on read by `engine/benchmarks`, keeping the persisted
-shape minimal.
+shape minimal. `data/regime_history.py` stores one regime classification per
+day, which `GET /api/regime/history` reads back.
 
-There is **no public write endpoint**. The only writer is the daily snapshot
-job: `jobs/daily_snapshot.py`, invoked by `nexus-core snapshot`. In production
+There is **no write endpoint**. The only writer is the daily snapshot job,
+`jobs/daily_snapshot.py`, invoked by `nexus-core snapshot`. It writes the day's
+benchmark prices and the day's regime classification. In the firm's deployment
 it runs as a Cloud Run Job (`nexus-snapshot-job`) triggered by Cloud Scheduler
 (`nexus-daily-snapshot`, daily 01:00 America/New_York) over an OAuth
 service-account (OIDC) identity — no public HTTP route and no shared secret. The
@@ -388,25 +411,23 @@ server = build_server(
 The core MCP registry ships no account authentication, tier enforcement, audit
 logging, or PII redaction of its own. The `ResponseFilter` Protocol is the hook
 surface where adopters wire those concerns in; the filter implementations are
-entirely adopter-defined and adopter-operated. The hosted nexus-core deployment
-runs the closed-world demo MCP profile without private scopes, while
-`app/mcp_oauth.py` sits in front of `/mcp` to satisfy remote MCP OAuth handshakes
-without creating user accounts. Hosted REST/JSON uses the separate service-key
-gate described above.
+entirely adopter-defined and adopter-operated. `app/mcp_oauth.py` can sit in
+front of `/mcp` to satisfy remote MCP OAuth handshakes without creating user
+accounts. REST/JSON uses the separate access gate described above.
 
 ## Access Control and Tiering (Adopter-Supplied)
 
 The framework does not enforce access tiers. Production deployments that handle
 sensitive data need to distinguish public, authenticated, and privileged callers;
 adopters compose that logic on top of `ResponseFilter` (post-response scrubbing)
-or upstream of the MCP server. The hosted nexus-core OAuth shim is intentionally
-not an access-tier system: it issues public-scope tokens for anonymous clients so
+or upstream of the MCP server. The OAuth shim is intentionally not an
+access-tier system: it issues public-scope tokens for anonymous clients so
 remote MCP connectors can complete their required authorization flow.
 
 ## Security Posture
 
-- Public read-only; **no public write endpoints** (the daily snapshot is a Cloud
-  Run Job, not an HTTP route).
+- Read-only; **no write endpoints** (the daily snapshot is a job, not an HTTP
+  route).
 - Private-only Cloud SQL: the database instance has no public IP and is reachable
   only from inside the VPC.
 - In-process rate limiter resolves the client key spoofing-resistantly
@@ -417,9 +438,9 @@ remote MCP connectors can complete their required authorization flow.
 - Transparent MCP OAuth is stateless and anonymous when `MCP_OAUTH_SIGNING_KEY`
   is set; it uses Dynamic Client Registration, PKCE, and HMAC-signed compact
   tokens. Omitting the key leaves `/mcp` open in local/unkeyed deployments.
-- Secrets live only in Google Secret Manager (`nexus-*-api-key`,
-  the database-URL secret, hosted OAuth signing key); no credentials in
-  config or code.
+- In the firm's deployment, secrets (provider keys, the database URL, the OAuth
+  signing key) are injected from a secret manager; no credentials in config or
+  code.
 - The web service runs as a dedicated runtime service account.
 
 ## Deploy Topology
@@ -430,7 +451,7 @@ Cloud Scheduler (nexus-daily-snapshot, 01:00 ET)
     ▼
 Cloud Run Job (nexus-snapshot-job)  ── nexus-core snapshot ──┐
                                                              │
-Cloudflare (nexusmcp.site)                                   │ Direct VPC egress
+Cloudflare (the firm's domain)                               │ Direct VPC egress
     │                                                        │ + Cloud SQL connector
     ▼                                                        ▼
 Cloud Run Service (nexus-core)  ── Direct VPC egress ──▶  Cloud SQL (private IP,
@@ -449,6 +470,6 @@ Secret Manager. See `DEPLOY.md` for the exact `gcloud` invocations.
 
 | Command | Purpose |
 |---------|---------|
-| `nexus-core serve` | Public HTTP API + MCP-over-HTTP (container / Cloud Run entrypoint) |
-| `nexus-core mcp` | MCP server over stdio (local clients such as Claude Desktop) |
-| `nexus-core snapshot` | Daily benchmark-price snapshot job (Cloud Run Job) |
+| `nexus-core serve` | HTTP API + MCP-over-HTTP (the container entrypoint) |
+| `nexus-core mcp` | MCP server over stdio (for a local MCP client) |
+| `nexus-core snapshot` | Daily benchmark-price and regime snapshot job |

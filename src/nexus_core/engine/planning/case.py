@@ -6,7 +6,7 @@ This module is the **canonical, language-neutral input contract** for the
 Roth-conversion + IRMAA planning capability. It is the ABI between the engine
 (nexus-core, Python), the shared contract package (pwos-core
 ``@protocolwealthos/planning-contract``), and the
-application/workflow layer (pw-api, which brokers calls and owns the
+application/workflow layer (the caller, which brokers calls and owns the
 identity↔de-identified boundary, HITL, and retention).
 
 Three properties make it safe to open-source and to point at either the public

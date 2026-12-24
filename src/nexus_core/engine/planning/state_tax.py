@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from .tables import FilingStatus, TableError
+from .tables import DEFAULT_TAX_YEAR, FilingStatus, TableError, _registered_year
 
 RateStructure = Literal["none", "flat", "brackets"]
 RetirementExclusionKind = Literal["none", "full", "capped", "tiered_percentage"]
@@ -522,12 +522,15 @@ _REFERENCE_STATE_TAX_RULES_2026: dict[str, StateTaxRule] = {
         tax_year=2026,
         state_code="MS",
         rate_structure="brackets",
-        brackets=((10_000.0, 0.0), (_INF, 0.044)),
+        # Mississippi Department of Revenue, "Tax Rates"
+        # (https://www.dor.ms.gov/general-information): "Tax Year 2026 Excess of
+        # $10,000 of Taxable Income is taxed @ 4%". v1 carried the 2025 rate, 4.4%.
+        brackets=((10_000.0, 0.0), (_INF, 0.04)),
         ss_taxed=False,
         retirement_exclusion=StateRetirementExclusion(kind="full", age_min=59.5),
-        table_version="state-tax-reference-2026-ms-dor-v1",
-        source="Mississippi Department of Revenue retirement-income guidance",
-        last_verified="2026-07-08",
+        table_version="state-tax-reference-2026-ms-dor-v2",
+        source="Mississippi Department of Revenue tax-rate and retirement-income guidance",
+        last_verified="2026-12-24",
     ),
     "IA": StateTaxRule(
         tax_year=2026,
@@ -634,14 +637,29 @@ _REFERENCE_STATE_TAX_RULES_2026: dict[str, StateTaxRule] = {
 }
 
 
-def reference_state_tax_rule(state_code: str, tax_year: int = 2026) -> StateTaxRule | None:
-    """Return the illustrative state-tax rule for ``state_code`` / ``tax_year``."""
+_REFERENCE_STATE_TAX_RULES_BY_YEAR: dict[int, dict[str, StateTaxRule]] = {
+    2026: _REFERENCE_STATE_TAX_RULES_2026,
+}
 
-    if tax_year != 2026:
-        raise TableError("state tax reference rules are registered only for tax year 2026")
+
+def reference_state_tax_rule(
+    state_code: str, tax_year: int = DEFAULT_TAX_YEAR
+) -> StateTaxRule | None:
+    """Return the illustrative state-tax rule for ``state_code`` serving ``tax_year``.
+
+    A year with no registered rules gets the newest rules registered before it,
+    and the returned rule's ``tax_year`` says which year that is. A year before
+    the oldest registered rules raises ``TableError``.
+    """
+
+    rules_year = _registered_year(
+        tax_year,
+        _REFERENCE_STATE_TAX_RULES_BY_YEAR,
+        f"no reference state tax rules registered for tax year {tax_year}",
+    )
     code = _normalize_state_code(state_code, "state_code")
     assert code is not None
-    return _REFERENCE_STATE_TAX_RULES_2026.get(code)
+    return _REFERENCE_STATE_TAX_RULES_BY_YEAR[rules_year].get(code)
 
 
 __all__ = [

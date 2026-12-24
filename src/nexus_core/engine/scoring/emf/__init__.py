@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Protocol Wealth, LLC and contributors.
-"""Protocol Wealth's 8-check EMF durability framework.
+"""Protocol Wealth's eight-check durability scoring framework.
 
 Concrete :class:`~nexus_core.engine.scoring.checks.Check` implementations,
-ported faithfully from the Protocol Wealth research engine. EMF is an openly
-published framework (https://protocolwealthllc.com/framework), so these checks
-and their thresholds are public.
+ported from the firm's internal implementation. The checks and their
+thresholds are published in this package: each threshold is set in the module
+that defines its check. ``emf`` in this package's name is the
+framework's short internal name.
 
 The eight checks (in order):
 

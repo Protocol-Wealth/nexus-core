@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Protocol Wealth, LLC and contributors.
-"""Reference crypto-options agent — Claude Agent SDK over the hosted nexus-core MCP.
+"""Reference crypto-options agent — Claude Agent SDK over a nexus-core MCP server.
 
 A minimal agent that lets Claude run nexus-core's settlement-aware crypto
 covered-call **overwriting** suite conversationally: read the live macro regime,
@@ -9,27 +9,32 @@ richest across tenors (``crypto_iv_term_structure``), and illustrate the chosen
 covered call's coin yield (``crypto_covered_call``) — plus the hedge side
 (``crypto_protective_put`` / ``crypto_collar``).
 
-It talks to the PUBLIC hosted server at ``nexusmcp.site/mcp`` (no account, no key,
-read-only), so you do NOT need to install or run nexus-core to try it.
+It talks to a nexus-core server you run yourself. By default that is the one
+``nexus-core serve`` starts on this machine, at ``http://127.0.0.1:8080/mcp/``.
+Set ``NEXUS_MCP_URL`` to use another.
 
 Run::
 
+    pip install "pw-nexus-core[serve]"
+    nexus-core serve                  # in another terminal; listens on port 8080
     pip install claude-agent-sdk      # not a nexus-core dependency; this demo only
     export ANTHROPIC_API_KEY=sk-ant-...
     python examples/crypto_options_agent.py
 
 Educational illustration only — nothing here is investment, tax, legal, or
 financial advice. Inputs are PUBLIC, illustrative parameters (a coin, a strike, a
-tenor) — no positions, balances, identity, custody, or counterparty context. The
-actual program (ISDA/CSA booking, execution, custody) is out of scope.
+tenor) — no positions, balances, identity, or counterparty context. Booking and
+execution are out of scope.
 """
 
 from __future__ import annotations
 
 import asyncio
+import os
 
-#: The public, read-only hosted MCP endpoint (MCP over HTTP / Streamable HTTP).
-MCP_URL = "https://nexusmcp.site/mcp/"
+#: The MCP endpoint (MCP over HTTP / Streamable HTTP): a local ``nexus-core serve``
+#: unless ``NEXUS_MCP_URL`` names another.
+MCP_URL = os.environ.get("NEXUS_MCP_URL", "http://127.0.0.1:8080/mcp/")
 
 #: Key for the server in the SDK's mcp_servers map; tool names derive from it as
 #: ``mcp__<key>__<tool_id>``.
@@ -67,8 +72,8 @@ SYSTEM_PROMPT = (
     "These tools take PLAIN scalar arguments (currency, strike, days, coins, …) — "
     "not a JSON body. Inputs are public, illustrative parameters only; never send "
     "positions, balances, identity, or counterparty data. Always state that "
-    "results are illustrative model output, not advice, and that booking, "
-    "execution, and custody are out of scope."
+    "results are illustrative model output, not advice, and that booking and "
+    "execution are out of scope."
 )
 
 # A public, illustrative overwriting question — a coin, a tenor, a quantity.
@@ -82,7 +87,7 @@ PROMPT = (
 
 
 async def main() -> None:
-    """Connect the Agent SDK to the hosted nexus-core MCP server and ask once."""
+    """Connect the Agent SDK to the nexus-core MCP server and ask once."""
     try:
         from claude_agent_sdk import ClaudeAgentOptions, query
     except ImportError as exc:  # pragma: no cover - demo dependency, not a repo dep

@@ -2,9 +2,8 @@
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 """nexus-core public web application.
 
-A FastAPI app exposing the regime engine and market data as a public,
-read-only REST API plus an MCP-over-HTTP transport. This is the deployable
-reference surface served at https://nexusmcp.site.
+A FastAPI app exposing the regime engine and market data as a read-only REST
+API plus an MCP-over-HTTP transport. This is the deployable service.
 
     from nexus_core.app import create_app
     app = create_app()
