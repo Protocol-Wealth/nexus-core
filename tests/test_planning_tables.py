@@ -189,6 +189,23 @@ def test_reference_state_rule_covers_s7_retirement_exclusion_states() -> None:
     assert ia.retirement_exempt_age == 55
 
 
+def test_reference_state_rates_rechecked_against_state_revenue_pages() -> None:
+    # The page and sentence relied on sit beside each rate in tables.py.
+    nc = reference_state_rule("NC")
+    ms = reference_state_rule("MS")
+    assert nc is not None and nc.rate == 0.0399
+    assert ms is not None and ms.rate == 0.04
+    for rule in (nc, ms):
+        assert rule.last_verified == "2026-12-24"
+        assert rule.table_version.endswith("-v2")
+
+    # A row that was not re-checked keeps its earlier date and version.
+    az = reference_state_rule("AZ")
+    assert az is not None
+    assert az.last_verified == "2026-07-08"
+    assert az.table_version.endswith("-v1")
+
+
 def test_bracket_table_from_dict_rejects_missing_filing_status() -> None:
     bt = reference_bracket_table(2026)
     wire = _bracket_table_to_wire(bt)

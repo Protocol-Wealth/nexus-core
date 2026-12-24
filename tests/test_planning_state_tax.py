@@ -144,8 +144,8 @@ def test_bracketed_state_tax_uses_shared_bracket_not_per_component_zero_band() -
         baseline_taxable_income=10_000.0,
     )
 
-    assert sum(row.tax for row in components.values()) == pytest.approx(440.0)
-    assert incremental["traditional"].tax == pytest.approx(440.0)
+    assert sum(row.tax for row in components.values()) == pytest.approx(400.0)
+    assert incremental["traditional"].tax == pytest.approx(400.0)
 
 
 def test_rule_notes_surface_caveats() -> None:

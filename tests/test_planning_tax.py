@@ -225,8 +225,8 @@ def test_bracketed_state_tax_stacks_on_other_income() -> None:
     )
 
     assert r["stateCode"] == "MS"
-    assert r["stateTax"] == pytest.approx(440.0)
-    assert r["withdrawals"][0]["stateTax"] == pytest.approx(440.0)
+    assert r["stateTax"] == pytest.approx(400.0)  # 10,000 above the 10,000 band at 4%
+    assert r["withdrawals"][0]["stateTax"] == pytest.approx(400.0)
 
 
 def test_state_tax_notes_include_rule_caveats() -> None:

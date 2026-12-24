@@ -967,7 +967,11 @@ _REFERENCE_STATE_RATES: dict[str, float] = {
     "IL": 0.0495,
     "MA": 0.05,
     "MI": 0.0425,
-    "NC": 0.045,
+    # North Carolina Department of Revenue, "Tax Rate Schedules"
+    # (https://www.ncdor.gov/taxes-forms/individual-income-tax/tax-rate-schedules):
+    # "For Taxable Years after 2025, the North Carolina individual income tax
+    # rate is 3.99% (0.0399)."
+    "NC": 0.0399,
     "NJ": 0.05525,
     "NY": 0.0685,
     "OH": 0.035,
@@ -976,8 +980,19 @@ _REFERENCE_STATE_RATES: dict[str, float] = {
 _REFERENCE_RETIREMENT_EXEMPT_STATES: dict[str, tuple[float, int]] = {
     "PA": (0.0307, 59),
     "IL": (0.0495, 0),
-    "MS": (0.044, 59),
+    # Mississippi Department of Revenue, "Tax Rates"
+    # (https://www.dor.ms.gov/general-information): "Tax Year 2026 Excess of
+    # $10,000 of Taxable Income is taxed @ 4%". Its income-tax FAQ: "retirement
+    # income, pensions and annuities are not subject to Mississippi Income tax
+    # if the recipient has met the retirement plan requirements."
+    "MS": (0.04, 59),
     "IA": (0.038, 55),
+}
+# Rows checked again against the state revenue department's own page after the
+# 2026-07-08 pass, with the date. The stored rate changed, so these rows are v2.
+_REFERENCE_STATE_RULE_RECHECKED: dict[str, str] = {
+    "MS": "2026-12-24",
+    "NC": "2026-12-24",
 }
 
 
@@ -989,6 +1004,9 @@ def reference_state_rule(state_code: str) -> StateConversionRule | None:
     documented exempt-past-retirement-age case.
     """
     code = state_code.upper()
+    rechecked = _REFERENCE_STATE_RULE_RECHECKED.get(code)
+    version = "v1" if rechecked is None else "v2"
+    last_verified = "2026-07-08" if rechecked is None else rechecked
     if code in _REFERENCE_RETIREMENT_EXEMPT_STATES:
         rate, age = _REFERENCE_RETIREMENT_EXEMPT_STATES[code]
         return StateConversionRule(
@@ -996,9 +1014,9 @@ def reference_state_rule(state_code: str) -> StateConversionRule | None:
             "exempt_retirement",
             rate=rate,
             retirement_exempt_age=age,
-            table_version=f"state-conversion-reference-2026-{code.lower()}-v1",
+            table_version=f"state-conversion-reference-2026-{code.lower()}-{version}",
             source="Public state-tax retirement-income guidance; simplified conversion-rule mapping",
-            last_verified="2026-07-08",
+            last_verified=last_verified,
         )
     if code in _NO_INCOME_TAX_STATES:
         return StateConversionRule(
@@ -1013,9 +1031,9 @@ def reference_state_rule(state_code: str) -> StateConversionRule | None:
             code,
             "flat",
             rate=_REFERENCE_STATE_RATES[code],
-            table_version=f"state-conversion-reference-2026-{code.lower()}-flat-v1",
+            table_version=f"state-conversion-reference-2026-{code.lower()}-flat-{version}",
             source="Public state-tax rate guidance; simplified conversion-rule mapping",
-            last_verified="2026-07-08",
+            last_verified=last_verified,
         )
     return None
 

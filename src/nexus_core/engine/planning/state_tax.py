@@ -522,12 +522,15 @@ _REFERENCE_STATE_TAX_RULES_2026: dict[str, StateTaxRule] = {
         tax_year=2026,
         state_code="MS",
         rate_structure="brackets",
-        brackets=((10_000.0, 0.0), (_INF, 0.044)),
+        # Mississippi Department of Revenue, "Tax Rates"
+        # (https://www.dor.ms.gov/general-information): "Tax Year 2026 Excess of
+        # $10,000 of Taxable Income is taxed @ 4%". v1 carried the 2025 rate, 4.4%.
+        brackets=((10_000.0, 0.0), (_INF, 0.04)),
         ss_taxed=False,
         retirement_exclusion=StateRetirementExclusion(kind="full", age_min=59.5),
-        table_version="state-tax-reference-2026-ms-dor-v1",
-        source="Mississippi Department of Revenue retirement-income guidance",
-        last_verified="2026-07-08",
+        table_version="state-tax-reference-2026-ms-dor-v2",
+        source="Mississippi Department of Revenue tax-rate and retirement-income guidance",
+        last_verified="2026-12-24",
     ),
     "IA": StateTaxRule(
         tax_year=2026,
