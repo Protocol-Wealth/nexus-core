@@ -244,8 +244,8 @@ Hard NOs. Each is enforced by review + tooling where possible.
 - **Deploy:** a merge to `main` deploys the web service
   (`.github/workflows/deploy.yml`):
   - it runs the CI gate and skips a stale commit;
-  - it changes only the image, as a canary: no traffic, then `/health` on the
-    tag URL, then 100% of traffic;
+  - it changes only the image, verifying the HTTP GET startup probe on `/health`
+    and waiting for `Ready=True` and `ContainerHealthy=True` before moving traffic from 0% to 100%;
   - it runs as `nexus-core-deployer` through WIF.
 
   Agents never deploy by hand. `gcloud run deploy --source` is an emergency
