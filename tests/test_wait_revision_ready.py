@@ -11,15 +11,24 @@ import pytest
 
 
 @pytest.mark.parametrize(
-    ("statuses", "has_probe", "exit_code", "message"),
+    ("statuses", "has_probe", "has_container_healthy", "exit_code", "message"),
     [
-        (["False"], True, 1, "startup failed"),
-        (["Unknown", "Unknown", "Unknown"], True, 1, "timed out"),
-        ([None, "Unknown", "True"], True, 0, "is Ready"),
-        (["True"], False, 1, "has no HTTP startup probe on /health and traffic was not moved"),
+        (["False"], True, True, 1, "startup failed"),
+        (["Unknown", "Unknown", "Unknown"], True, True, 1, "timed out"),
+        ([None, "Unknown", "True"], True, True, 0, "is Ready"),
+        (["True"] * 3, True, False, 1, "ContainerHealthy was not True"),
+        (
+            ["True"],
+            False,
+            True,
+            1,
+            "has no HTTP startup probe on /health and traffic was not moved",
+        ),
     ],
 )
-def test_wait_revision_ready(tmp_path, statuses, has_probe, exit_code, message):
+def test_wait_revision_ready(
+    tmp_path, statuses, has_probe, has_container_healthy, exit_code, message
+):
     gcloud = tmp_path / "gcloud"
     gcloud.write_text(
         "#!/bin/bash\n"
@@ -33,6 +42,8 @@ def test_wait_revision_ready(tmp_path, statuses, has_probe, exit_code, message):
         conditions = [{"type": "ResourcesAvailable", "status": "True"}]
         if status:
             conditions.append({"type": "Ready", "status": status, "message": "startup failed"})
+        if has_container_healthy:
+            conditions.append({"type": "ContainerHealthy", "status": "True"})
         (tmp_path / f"{attempt}.json").write_text(
             json.dumps({"spec": {"containers": [container]}, "status": {"conditions": conditions}})
         )

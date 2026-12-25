@@ -334,8 +334,8 @@ origin behind a Cloud Run managed TLS certificate.
 2. skips if the commit is no longer the head of `main`;
 3. builds the image and pushes it to `cloud-run-source-deploy/nexus-core:<sha>`;
 4. creates a revision with **no traffic** and a `sha-<short>` tag, verifies that
-   it has an HTTP startup probe on `/health`, then waits for Cloud Run to report
-   `Ready=True` after the probe passes;
+   it has an HTTP GET startup probe on `/health`, then waits for Cloud Run to report
+   `Ready=True` and `ContainerHealthy=True`;
 5. moves 100% of traffic to the new revision and confirms that the serving
    revision runs that image.
 
