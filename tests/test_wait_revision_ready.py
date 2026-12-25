@@ -11,14 +11,15 @@ import pytest
 
 
 @pytest.mark.parametrize(
-    ("statuses", "exit_code", "message"),
+    ("statuses", "has_probe", "exit_code", "message"),
     [
-        (["False"], 1, "startup failed"),
-        (["Unknown", "Unknown", "Unknown"], 1, "timed out"),
-        ([None, "Unknown", "True"], 0, "is Ready"),
+        (["False"], True, 1, "startup failed"),
+        (["Unknown", "Unknown", "Unknown"], True, 1, "timed out"),
+        ([None, "Unknown", "True"], True, 0, "is Ready"),
+        (["True"], False, 1, "has no HTTP startup probe on /health and traffic was not moved"),
     ],
 )
-def test_wait_revision_ready(tmp_path, statuses, exit_code, message):
+def test_wait_revision_ready(tmp_path, statuses, has_probe, exit_code, message):
     gcloud = tmp_path / "gcloud"
     gcloud.write_text(
         "#!/bin/bash\n"
@@ -27,12 +28,13 @@ def test_wait_revision_ready(tmp_path, statuses, exit_code, message):
         'cat "$(wc -l < calls).json"\n'
     )
     gcloud.chmod(0o755)
+    container = {"startupProbe": {"httpGet": {"path": "/health"}}} if has_probe else {}
     for attempt, status in enumerate(statuses, 1):
         conditions = [{"type": "ResourcesAvailable", "status": "True"}]
         if status:
             conditions.append({"type": "Ready", "status": status, "message": "startup failed"})
         (tmp_path / f"{attempt}.json").write_text(
-            json.dumps({"status": {"conditions": conditions}})
+            json.dumps({"spec": {"containers": [container]}, "status": {"conditions": conditions}})
         )
 
     script = Path(__file__).resolve().parents[1] / "scripts/wait_revision_ready.sh"

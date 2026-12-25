@@ -7,9 +7,13 @@ set -euo pipefail
 attempts=${READY_ATTEMPTS:-31}
 interval=${READY_INTERVAL:-10}
 for ((attempt = 1; attempt <= attempts; attempt++)); do
-  ready=$(gcloud run revisions describe "$NEW_REVISION" \
-    --region="$REGION" --project="$PROJECT_ID" --format=json |
-    jq -c '.status.conditions[]? | select(.type == "Ready")')
+  revision=$(gcloud run revisions describe "$NEW_REVISION" \
+    --region="$REGION" --project="$PROJECT_ID" --format=json)
+  if ! jq -e '.spec.containers[0].startupProbe.httpGet.path == "/health"' <<<"$revision" >/dev/null; then
+    echo "::error::$NEW_REVISION has no HTTP startup probe on /health and traffic was not moved"
+    exit 1
+  fi
+  ready=$(jq -c '.status.conditions[]? | select(.type == "Ready")' <<<"$revision")
   case $(jq -r '.status' <<<"$ready") in
     True)
       echo "$NEW_REVISION is Ready"
