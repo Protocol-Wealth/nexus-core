@@ -61,6 +61,7 @@ jobs:
   deploy:
     name: Build image + canary deploy to Cloud Run
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: gate
     if: >-
       github.ref == 'refs/heads/main' &&
@@ -215,7 +216,7 @@ jobs:
         # Guarded on the tag alone. NEW_REVISION is written only after the digest
         # check passes, so a tagged revision that runs the wrong image would
         # otherwise keep its tag address.
-        if: failure() && env.CANARY_TAG != '' && steps.remove_canary_tag.outcome != 'success'
+        if: (failure() || cancelled()) && env.CANARY_TAG != '' && steps.remove_canary_tag.outcome != 'success'
         run: |
           set -euo pipefail
           gcloud run services update-traffic "$SERVICE" \

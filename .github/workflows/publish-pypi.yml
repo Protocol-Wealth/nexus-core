@@ -21,6 +21,7 @@ jobs:
   build:
     name: Build and verify distributions
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -90,6 +91,7 @@ jobs:
     name: Publish trusted release
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: pypi
       url: https://pypi.org/p/pw-nexus-core

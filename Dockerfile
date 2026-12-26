@@ -6,7 +6,8 @@
 # Builds the HTTP API + MCP-over-HTTP server; runs as a non-root user and
 # listens on $PORT (Cloud Run injects this; defaults to 8080).
 
-FROM python:3.12-slim
+# Fetched 2026-12-24. Refresh with docker buildx imagetools inspect python:3.12-slim
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
 # Unbuffered stdout/stderr so logs surface promptly in Cloud Logging.
 ENV PYTHONUNBUFFERED=1 \
