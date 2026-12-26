@@ -8,14 +8,12 @@ shared nominal or discounted timeline using:
   :func:`nexus_core.engine.planning.social_security._benefit_factor`.
 - The **SSA spousal excess rule**: while both spouses are alive and both have
   claimed, the lower-PIA spouse receives ``max(0, spousal_rate * higher_pia -
-  own_pia) * spouse_benefit_reduction_factor(spousal_claim_age, own_fra)``
+  max(own_pia, own_benefit)) * spouse_benefit_reduction_factor(spousal_claim_age, own_fra)``
   added on top of their own claimed benefit.
-- The **survivor benefit with widow(er) limit (RIB-LIM)**: when the first
-  spouse dies, the surviving spouse steps up to ``max(own_benefit,
-  min(survivor_base_at_fra, max(0.825 * deceased_pia, deceased_benefit_at_death)))``
-  where ``survivor_base_at_fra`` is the deceased's actual benefit (or PIA if
-  deceased died before claiming) reduced if the survivor claims below survivor
-  FRA (down to 71.5% at age 60).
+- The **survivor benefit with widow(er) limit (RIB-LIM)**: reduce the deceased's
+  PIA including delayed credits for the survivor's age at first payment, then
+  cap it at the larger of 82.5% of PIA and the deceased's benefit at death.
+  Only the amount above the survivor's own benefit is paid as a supplement.
 
 Educational illustration only — not an SSA benefit determination or financial advice.
 """
@@ -23,6 +21,7 @@ Educational illustration only — not an SSA benefit determination or financial 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import isfinite
 from typing import Any
 
 from nexus_core.disclaimers import MC_DISCLAIMER
@@ -88,11 +87,14 @@ def _evaluate_pair(
     primary_own_mo = primary_pia * _benefit_factor(primary_claim_age, primary_fra_age)
     spouse_own_mo = spouse_pia * _benefit_factor(spouse_claim_age, spouse_fra_age)
 
-    # Spousal excess only accrues once both workers have claimed, capped at 0 if own PIA
-    # already meets or exceeds spousal_rate * other_pia.
+    # Delayed credits increase the offset, but early filing cannot lower it below PIA.
     both_claimed_age = max(primary_claim_age, spouse_claim_age)
-    primary_spousal_excess_raw = max(0.0, spousal_rate * spouse_pia - primary_pia)
-    spouse_spousal_excess_raw = max(0.0, spousal_rate * primary_pia - spouse_pia)
+    primary_spousal_excess_raw = max(
+        0.0, spousal_rate * spouse_pia - max(primary_pia, primary_own_mo)
+    )
+    spouse_spousal_excess_raw = max(
+        0.0, spousal_rate * primary_pia - max(spouse_pia, spouse_own_mo)
+    )
     primary_spousal_mo = primary_spousal_excess_raw * spouse_benefit_reduction_factor(
         claim_age=both_claimed_age,
         fra_age=primary_fra_age,
@@ -101,6 +103,25 @@ def _evaluate_pair(
         claim_age=both_claimed_age,
         fra_age=spouse_fra_age,
     )
+
+    first_death = min(primary_life_expectancy, spouse_life_expectancy)
+    if primary_life_expectancy <= spouse_life_expectancy:
+        deceased_pia, deceased_fra = primary_pia, primary_fra_age
+        claim_age, survivor_fra = primary_claim_age, spouse_fra_age
+    else:
+        deceased_pia, deceased_fra = spouse_pia, spouse_fra_age
+        claim_age, survivor_fra = spouse_claim_age, primary_fra_age
+
+    # Before filing, retain PIA plus any credits earned through death (at most age 70).
+    benefit_age = claim_age
+    if first_death < claim_age:
+        benefit_age = max(first_death, deceased_fra)
+    deceased_benefit = deceased_pia * _benefit_factor(benefit_age, deceased_fra)
+    rib_lim = max(_RIB_LIM_FLOOR_RATE * deceased_pia, deceased_benefit)
+    surv_factor = survivor_reduction_factor(
+        survivor_age=first_death + 1, survivor_fra_age=survivor_fra
+    )
+    survivor_mo = min(rib_lim, max(deceased_pia, deceased_benefit) * surv_factor)
 
     own_total = 0.0
     spousal_total = 0.0
@@ -121,36 +142,13 @@ def _evaluate_pair(
                 own_total += spouse_own_mo * 12.0 * df
             if age >= both_claimed_age:
                 spousal_total += (primary_spousal_mo + spouse_spousal_mo) * 12.0 * df
-        elif p_alive and not s_alive:
-            deceased_base = (
-                spouse_own_mo if spouse_life_expectancy >= spouse_claim_age else spouse_pia
-            )
-            rib_lim = max(_RIB_LIM_FLOOR_RATE * spouse_pia, deceased_base)
-            surv_factor = survivor_reduction_factor(
-                survivor_age=age, survivor_fra_age=primary_fra_age
-            )
-            reduced_surv = (
-                min(rib_lim, deceased_base * surv_factor) if age < primary_fra_age else rib_lim
-            )
-            own_pay = primary_own_mo if age >= primary_claim_age else 0.0
-            payable = max(own_pay, reduced_surv)
+        else:
+            if p_alive:
+                own_pay = primary_own_mo if age >= primary_claim_age else 0.0
+            else:
+                own_pay = spouse_own_mo if age >= spouse_claim_age else 0.0
             own_total += own_pay * 12.0 * df
-            survivor_total += max(0.0, payable - own_pay) * 12.0 * df
-        elif s_alive and not p_alive:
-            deceased_base = (
-                primary_own_mo if primary_life_expectancy >= primary_claim_age else primary_pia
-            )
-            rib_lim = max(_RIB_LIM_FLOOR_RATE * primary_pia, deceased_base)
-            surv_factor = survivor_reduction_factor(
-                survivor_age=age, survivor_fra_age=spouse_fra_age
-            )
-            reduced_surv = (
-                min(rib_lim, deceased_base * surv_factor) if age < spouse_fra_age else rib_lim
-            )
-            own_pay = spouse_own_mo if age >= spouse_claim_age else 0.0
-            payable = max(own_pay, reduced_surv)
-            own_total += own_pay * 12.0 * df
-            survivor_total += max(0.0, payable - own_pay) * 12.0 * df
+            survivor_total += max(0.0, survivor_mo - own_pay) * 12.0 * df
 
     return CoupleClaimPairScore(
         primary_claim_age=primary_claim_age,
@@ -189,12 +187,16 @@ def optimize_couple_social_security(
 
     Returns:
         Dictionary with ``optimal``, ``topPairs``, ``allPairsCount`` (81),
-        ``assumptions``, and ``disclaimer``.
+        ``discountRate``, ``assumptions``, and ``disclaimer``.
     """
+    if not isfinite(primary_pia_monthly) or not isfinite(spouse_pia_monthly):
+        raise ValueError("PIAs must be finite")
     if primary_pia_monthly < 0.0 or spouse_pia_monthly < 0.0:
         raise ValueError("PIAs must be non-negative")
     if primary_pia_monthly == 0.0 and spouse_pia_monthly == 0.0:
         raise ValueError("at least one spouse must have a positive PIA")
+    if not isinstance(primary_life_expectancy, int) or not isinstance(spouse_life_expectancy, int):
+        raise ValueError("life expectancies must be integers")
     if primary_life_expectancy < _MIN_CLAIM_AGE or spouse_life_expectancy < _MIN_CLAIM_AGE:
         raise ValueError(f"life expectancies must be >= {_MIN_CLAIM_AGE}")
     if not _MIN_CLAIM_AGE < primary_fra_age <= _MAX_CLAIM_AGE:
@@ -236,17 +238,32 @@ def optimize_couple_social_security(
         ),
     )
     optimal = ranked[0]
+    assumptions = [
+        "Equal birth years assumed. Whole-year claims from 62 to 70, with full payments "
+        "through each assumed death age and annual discounting to age 62. No COLA.",
+        "Totals tied to the cent favor earlier primary then earlier spouse claims. "
+        "A claim age after death represents no own claim.",
+        "Spousal excess starts when both have filed. Subtract the larger of own PIA and "
+        "own benefit from the spousal fraction of the other PIA, then reduce any positive "
+        "excess for early filing at that start age.",
+        "Survivor payments start the year after the first death, without optimizing that "
+        "date. Survivor FRA equals retirement FRA. The factor rises linearly from 71.5% "
+        "at 60 to 100% at FRA and is fixed at the starting age, rounded to six decimals.",
+        "Apply that factor to the deceased's PIA plus credits earned until filing or death "
+        "(up to 70), then cap at the greater of 82.5% of PIA and the benefit at death. "
+        "Only the excess over the survivor's own payments counts as survivor benefit.",
+        "Excludes earnings test, taxation of benefits, WEP/GPO, divorced-spouse, and child-in-care rules.",
+    ]
+    if optimal.primary_claim_age > primary_life_expectancy:
+        assumptions.append("In the optimal pair the primary does not live to claim.")
+    if optimal.spouse_claim_age > spouse_life_expectancy:
+        assumptions.append("In the optimal pair the spouse does not live to claim.")
     return {
         "optimal": optimal.to_dict(),
         "topPairs": [row.to_dict() for row in ranked[:top_n]],
         "allPairsCount": len(ranked),
         "discountRate": discount_rate,
-        "assumptions": [
-            "Equal birth years assumed on an annual-step timeline starting at age 62 (no COLA).",
-            "Spousal benefit applies the SSA excess rule: max(0, spousal_rate * higher_PIA - own_PIA), reduced for early claim after both file.",
-            "Survivor benefit applies the RIB-LIM widow(er) limit: max(82.5% * deceased_PIA, deceased_benefit_at_death), with linear early-survivor reduction from 71.5% at age 60 to 100% at survivor FRA.",
-            "Excludes earnings test, taxation of benefits, WEP/GPO, divorced-spouse, and child-in-care rules.",
-        ],
+        "assumptions": assumptions,
         "disclaimer": MC_DISCLAIMER,
     }
 
