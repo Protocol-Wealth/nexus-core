@@ -49,11 +49,11 @@ jobs:
           import sys
 
           FORBIDDEN = re.compile(
-              r"\b(?:A?GPL-3\.0(?:-only|-or-later)?|SSPL(?:-1\.0)?)\b",
+              r"(?<![A-Za-z0-9])(?:[AL]?GPL-3\.0|SSPL)",
               re.IGNORECASE,
           )
           ALLOWED_EXCEPTION = re.compile(
-              r"\bWITH\s+GCC-exception-3\.1\b",
+              r"(?<![A-Za-z0-9])GPL-3\.0-or-later\s+WITH\s+GCC-exception-3\.1\b",
               re.IGNORECASE,
           )
 
@@ -61,7 +61,7 @@ jobs:
               clauses = re.split(r"[;\n]+|\s+AND\s+", license_text)
               bad: list[str] = []
               for clause in clauses:
-                  if FORBIDDEN.search(clause) and not ALLOWED_EXCEPTION.search(clause):
+                  if FORBIDDEN.search(ALLOWED_EXCEPTION.sub(" ", clause)):
                       bad.append(clause.strip())
               return bad
 
@@ -71,6 +71,12 @@ jobs:
           assert offending_clauses("GPL-3.0-only") != []
           assert offending_clauses("AGPL-3.0-or-later") != []
           assert offending_clauses("SSPL-1.0") != []
+          assert offending_clauses("LGPL-3.0-only") != []
+          assert offending_clauses("LGPL-3.0-or-later") != []
+          assert offending_clauses("SSPLv1") != []
+          assert offending_clauses("AGPL-3.0-only WITH GCC-exception-3.1") != []
+          assert offending_clauses("SSPL-1.0 WITH GCC-exception-3.1") != []
+          assert offending_clauses("AGPL-3.0-only and GPL-3.0-or-later WITH GCC-exception-3.1") != []
 
           with open("dependency-licenses.json", encoding="utf-8") as f:
               deps = json.load(f)
