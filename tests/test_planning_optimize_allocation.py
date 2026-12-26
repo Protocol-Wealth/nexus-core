@@ -100,7 +100,7 @@ _SUBSET = ["us_equity", "us_bonds", "gold", "bitcoin"]
 
 
 def _post(body: dict[str, Any], *, regime: str = "GROWTH") -> Any:
-    return _client(regime).post("/mcp/tools/optimize_allocation", json=body)
+    return _client(regime).post("/api/planning/tools/optimize_allocation", json=body)
 
 
 def test_risk_profile_allocation_is_well_formed() -> None:
@@ -242,7 +242,7 @@ def test_mixed_timestamp_formats_align_by_date() -> None:
         build_planning_router(market=_MixedTimestampMarket(), regime_engine=_FakeRegimeEngine())
     )
     r = TestClient(app).post(
-        "/mcp/tools/optimize_allocation",
+        "/api/planning/tools/optimize_allocation",
         json={
             "assetClassIds": ["us_equity", "us_bonds", "gold", "bitcoin"],
             "riskProfile": "moderate",
@@ -262,7 +262,7 @@ def test_zero_volatility_asset_is_422_not_500() -> None:
         build_planning_router(market=_FlatAssetMarket(), regime_engine=_FakeRegimeEngine())
     )
     r = TestClient(app).post(
-        "/mcp/tools/optimize_allocation",
+        "/api/planning/tools/optimize_allocation",
         json={"assetClassIds": _SUBSET, "objective": "min_volatility"},
     )
     assert r.status_code == 422

@@ -53,7 +53,7 @@ _BASE: dict[str, Any] = {
 
 
 def _post(tool: str, body: dict[str, Any]) -> Any:
-    return _client().post(f"/mcp/tools/{tool}", json=body)
+    return _client().post(f"/api/planning/tools/{tool}", json=body)
 
 
 def _guardrails(**overrides: Any) -> dict[str, Any]:

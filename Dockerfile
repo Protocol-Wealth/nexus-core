@@ -3,7 +3,7 @@
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 #
 # Container image for the nexus-core service.
-# Builds the HTTP API + MCP-over-HTTP server; runs as a non-root user and
+# Builds the HTTP API; runs as a non-root user and
 # listens on $PORT (Cloud Run injects this; defaults to 8080).
 
 # Fetched 2026-12-24. Refresh with docker buildx imagetools inspect python:3.12-slim

@@ -14,8 +14,6 @@ Contract behaviour (see :mod:`.contract`):
 - **Versioned.** Every successful response echoes ``contractVersion``.
 - **Human-readable errors.** Plain-text bodies: ``400`` bad/invalid request,
   ``404`` unknown tool, ``500`` engine error.
-
-The router must be mounted **before** the FastMCP ``/mcp`` transport.
 """
 
 from __future__ import annotations

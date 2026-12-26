@@ -2,12 +2,8 @@
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 """Optional API-key gate for nexus-core REST/JSON calculation surfaces.
 
-The public native MCP transport can remain an open-source demo surface, while
-production consumers use authenticated REST/JSON endpoints. This ASGI middleware
-is deliberately small and stateless: when ``NEXUS_ACCESS_MODE=restricted``, it
-requires a configured Nexus service key on protected paths. When the mode is
-``public`` (the default), it is a no-op so local/dev and current public deploys
-do not break until secrets are rolled.
+Restricted mode requires a configured service key on calculation paths and
+the database probe. Public mode remains available for local use.
 
 ``NEXUS_ACCESS_MODE=iam`` is for a private deployment that sits behind Cloud Run
 IAM (no public invoker). Callers present a Google-signed ID token from their own
@@ -15,7 +11,7 @@ service account; no shared key exists. The platform checks the token before the
 request arrives, and this gate checks it again (signature, issuer, audience,
 verified email on an allow-list), so an accidental public invoker binding still
 fails closed. In ``iam`` mode every path except exactly ``/health`` is protected,
-including ``/health/db`` and the native ``/mcp`` transport.
+including ``/health/db``.
 """
 
 from __future__ import annotations
@@ -152,7 +148,7 @@ def validate_access_keys() -> None:
 
 def _is_protected_path(path: str) -> bool:
     """Paths that are production calculation/data surfaces."""
-    return path.startswith("/api/") or path == "/mcp/tools" or path.startswith("/mcp/tools/")
+    return path.startswith("/api/") or path == "/health/db"
 
 
 def _presented_key(headers: dict[bytes, bytes]) -> str:
