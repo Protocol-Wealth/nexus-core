@@ -2,8 +2,7 @@
 # Copyright 2026 Protocol Wealth, LLC and contributors.
 """Tests for the /api/layer EMF durability-layer surface.
 
-Hermetic — a fake market provider is injected into ``create_app`` and
-``build_fundamentals`` is monkeypatched, so no SEC or market request is made.
+Hermetic — the standalone router uses stubbed fundamentals.
 
 Covers the four ways an asset reaches a layer: an explicit ticker-map hit, an
 asset-class route (BTC-USD -> L1), a sector/industry keyword rule, and a sector
@@ -16,10 +15,10 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from nexus_core.app.main import create_app
-from nexus_core.data.providers import PriceBar, Quote
+from nexus_core.app.layers import build_layer_router
 from nexus_core.engine.scoring.emf.lambda_decay import LAYER_DECAY_THRESHOLDS
 from nexus_core.engine.scoring.emf.layers import (
     LAYER_CODES,
@@ -28,20 +27,10 @@ from nexus_core.engine.scoring.emf.layers import (
 )
 
 
-class _FakeMarket:
-    def get_quote(self, symbol: str) -> Quote | None:
-        return Quote(symbol=symbol, price=100.0, timestamp="2026-01-05T00:00:00Z")
-
-    def get_price_history(
-        self, symbol: str, *, days: int = 365, interval: str = "1d"
-    ) -> list[PriceBar]:
-        return [
-            PriceBar(timestamp="2026-01-01", open=1.0, high=1.0, low=1.0, close=1.0, volume=1.0)
-        ]
-
-
 def _client() -> TestClient:
-    return TestClient(create_app(enable_mcp=False, market=_FakeMarket()))
+    app = FastAPI()
+    app.include_router(build_layer_router())
+    return TestClient(app)
 
 
 def _no_fundamentals(monkeypatch: pytest.MonkeyPatch) -> None:

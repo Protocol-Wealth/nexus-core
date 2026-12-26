@@ -3,7 +3,7 @@
 """NEXUS_ACCESS_MODE=iam: Google ID tokens instead of shared keys.
 
 Stated cases (2026-11-12):
-I1 no token is refused on every path but /health, the /mcp transport included;
+I1 no token is refused on every path but /health, including planning;
 I2 a valid token from an allow-listed service account passes;
 I3 a token for another audience is refused;
 I4 a valid token from an email not on the allow-list is refused;
@@ -75,9 +75,9 @@ def _app() -> FastAPI:
     def accounting() -> dict[str, bool]:
         return {"accounting": True}
 
-    @app.post("/mcp")
-    def mcp() -> dict[str, bool]:
-        return {"mcp": True}
+    @app.post("/api/planning/tools/glide_path")
+    def planning() -> dict[str, bool]:
+        return {"planning": True}
 
     @app.get("/health")
     def health() -> dict[str, bool]:
@@ -106,7 +106,7 @@ def _bearer(token: str) -> dict[str, str]:
 
 def test_i1_no_token_is_refused_except_health(iam: TestClient) -> None:
     assert iam.get("/api/regime").status_code == 401
-    assert iam.post("/mcp").status_code == 401
+    assert iam.post("/api/planning/tools/glide_path").status_code == 401
     assert iam.get("/health/db").status_code == 401
     assert iam.get("/health").status_code == 200
 
@@ -123,7 +123,7 @@ def test_i2_valid_allowlisted_token_passes(iam: TestClient) -> None:
 
 def test_i3_wrong_audience_is_refused(iam: TestClient) -> None:
     assert (
-        iam.get("/api/regime", headers=_bearer(_token(aud="https://nexusmcp.site"))).status_code
+        iam.get("/api/regime", headers=_bearer(_token(aud="https://other.example"))).status_code
         == 401
     )
 

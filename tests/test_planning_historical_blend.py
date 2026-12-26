@@ -102,7 +102,7 @@ def _call_gateway_tool(
     router = build_planning_router(market=market or _FakeMarket(), regime_engine=_FakeRegime())
     app.include_router(router)
     endpoint = next(
-        route.endpoint for route in router.routes if route.path == "/mcp/tools/{tool_id}"
+        route.endpoint for route in router.routes if route.path == "/api/planning/tools/{tool_id}"
     )
     response = asyncio.run(endpoint(tool_id, _JsonRequest(payload)))
     body = response.body.decode()

@@ -1,11 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Protocol Wealth, LLC and contributors.
-"""MCP-over-HTTP sub-application for the FastAPI deployment.
-
-Isolates the optional ``fastmcp`` dependency: importing this module is always
-safe, but :func:`build_mcp_app` raises :class:`ImportError` if ``fastmcp`` is
-not installed. The application factory treats that as "serve REST only".
-"""
+"""Configure MCP tools for the local stdio server."""
 
 from __future__ import annotations
 
@@ -395,7 +390,7 @@ def _build_planning_mcp_tools(
 def _build_accounting_mcp_tools(
     price_historian: PriceHistorian,
 ) -> list[tuple[str, str, Callable[[dict[str, Any]], str]]]:
-    """Adapt the REST accounting handlers into native-MCP full-profile tools."""
+    """Adapt the REST accounting handlers into local MCP tools."""
     from fastmcp.exceptions import ToolError
 
     handlers = build_accounting_tool_handlers(price_historian=price_historian)
@@ -437,7 +432,7 @@ def build_configured_server(
     *,
     price_historian: PriceHistorian | None = None,
 ) -> Any:
-    """Build the configured nexus-core MCP server (shared by HTTP + stdio).
+    """Build the configured nexus-core MCP server.
 
     By default wires the full educational tool set — regime (current_regime, regime_signals),
     the EMF ``score_asset`` (sharing the REST ``/api/score`` context builder +
@@ -458,27 +453,23 @@ def build_configured_server(
     irmaa_headroom, plus build_planning_report), and the four accounting
     calculation tools (price_history, decode_onchain_events, compute_cost_basis,
     onchain_pnl_report). Planning and accounting both reuse their REST handler
-    registries. When ``NEXUS_PUBLIC_MCP_PROFILE=demo``, the native MCP transport
-    registers only closed-world demo tools that do not call live vendors;
-    production REST/JSON callers should use the gated HTTP routes.
-
-    Both transports build from here so the stdio server (``nexus-core mcp``,
-    for Claude Desktop) and the HTTP server (``/mcp``) expose an identical set
-    of tools.
+    registries. The demo profile registers only closed-world tools.
 
     Args:
         regime_engine: Configured regime engine.
         market: Market data provider (scoring context + market/options tools).
         macro: Macro data provider (FRED economic-series tool).
-        price_historian: Accounting price resolver. The HTTP app injects the
-            same instance used by its restricted REST accounting gateway.
+        price_historian: Accounting price resolver.
 
     Raises:
         ImportError: If ``fastmcp`` is not installed (``build_server`` guards).
+        ValueError: If the configured MCP profile is invalid.
     """
-    profile = os.environ.get("NEXUS_PUBLIC_MCP_PROFILE", "full").strip().lower() or "full"
+    profile = os.environ.get("NEXUS_PUBLIC_MCP_PROFILE", "full")
     if profile == "demo":
         return build_server(name="nexus-core", disclaimer=TERSE, tool_profile="demo")
+    if profile != "full":
+        raise ValueError("NEXUS_PUBLIC_MCP_PROFILE must be 'demo' or 'full'")
 
     historian = price_historian or build_default_historian()
     planning_tools = _build_planning_mcp_tools(market, regime_engine)
@@ -503,32 +494,7 @@ def build_configured_server(
             "accounting": [name for name, _description, _fn in accounting_tools],
         },
         contract_versions={"accounting": ACCOUNTING_CONTRACT_VERSION},
-        tool_profile="full",
     )
 
 
-def build_mcp_app(
-    regime_engine: RegimeEngine,
-    market: MarketDataProvider,
-    macro: MacroDataProvider,
-    *,
-    price_historian: PriceHistorian | None = None,
-) -> Any:
-    """Return a Starlette ASGI app exposing the nexus-core MCP server over HTTP.
-
-    The returned app carries a ``.lifespan`` the parent FastAPI app must adopt
-    for the MCP session manager to initialise. See :func:`build_configured_server`
-    for the tool set.
-
-    Raises:
-        ImportError: If ``fastmcp`` is not installed (``build_server`` guards).
-    """
-    return build_configured_server(
-        regime_engine,
-        market,
-        macro,
-        price_historian=price_historian,
-    ).http_app(path="/")
-
-
-__all__ = ["build_configured_server", "build_mcp_app"]
+__all__ = ["build_configured_server"]

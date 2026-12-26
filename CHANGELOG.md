@@ -28,19 +28,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   results, `tableYear` in the education-vehicle result. Result schema ids moved
   to `income-layering-result-0.1.4` and `education-vehicle-rules-result-0.1.2`
   (fields added only). Literal `2026` defaults are now `DEFAULT_TAX_YEAR`.
-- **`/health/db` is rate-limited** like any other path. Only `/health` and the
-  MCP transport path are exempt.
-- **Examples run against a server you start yourself.** The four agent examples
-  read `NEXUS_MCP_URL` and default to `http://127.0.0.1:8080/mcp/`;
-  `examples/mcp_server.py` and `examples/README.md` name the `pw-nexus-core`
-  distribution.
-- **Served text no longer sends readers to a hosted demo.** The setup guide
-  (`/mcp-guide`), `/llms.txt` and the landing page describe connecting to a
-  server you run, use relative links, and state no planning-tool count (the
-  list is `GET /api/planning/tools`). The safeguards sentence in
-  `disclaimers.py` and the agent-discovery policy text were reworded; the
-  safeguards sentence now names the identity-field rule as what it is, a fixed
-  list of rejected field names.
+- **Breaking for hosted endpoint users.** The HTTP service now serves regime,
+  scoring, planning, accounting, stored histories and health probes. The demo
+  pages, discovery documents, interactive docs, MCP transport, OAuth endpoints
+  and legacy planning aliases are gone. Use `/api/planning/tools` for planning,
+  the Python library for the other calculations and `nexus-core mcp` for local
+  stdio tools. The four agent examples now start that command directly.
+- The HTTP service no longer handles browser CORS or per-IP rate limits.
+  In restricted mode the database probe now requires a service key. The
+  deployment liveness check at `/health` stays open.
+- The safeguards sentence in `disclaimers.py` now describes the fixed list of
+  rejected identity field names.
 - **Package metadata:** the description is rewritten, the classifier is
   `Development Status :: 4 - Beta`, the homepage is the GitHub repository, the
   authors list is the firm entry only, and the `Patent` project URL is removed.

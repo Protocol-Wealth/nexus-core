@@ -353,6 +353,12 @@ def test_accounting_tools_register_only_in_full_profile(monkeypatch: pytest.Monk
     assert demo_describe["contract_versions"] == {}
 
 
+def test_invalid_mcp_profile(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NEXUS_PUBLIC_MCP_PROFILE", "invalid")
+    with pytest.raises(ValueError, match="NEXUS_PUBLIC_MCP_PROFILE.*demo.*full"):
+        _configured_server()
+
+
 def test_accounting_discovery_uses_top_level_describe_without_collision() -> None:
     server = _accounting_server()
     registered_tools = asyncio.run(server.list_tools())  # type: ignore[attr-defined]
@@ -845,7 +851,7 @@ def test_get_quotes_batch() -> None:
 
 
 def test_native_research_tools_carry_disclaimer() -> None:
-    # The not-advice disclaimer must be present on the /mcp transport, not only
+    # The not-advice disclaimer must be present on the local MCP server, not only
     # on the REST equivalents (RIA Marketing-Rule guarantee, CI-enforced).
     server = _configured_server()
     cases = [

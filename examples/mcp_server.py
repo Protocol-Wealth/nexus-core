@@ -11,8 +11,7 @@ Then::
 
     python examples/mcp_server.py
 
-By default connects via stdio (for Claude Desktop). For HTTP transport use
-``server.run(transport="sse", port=8000)``.
+The server connects over stdio.
 """
 
 from __future__ import annotations

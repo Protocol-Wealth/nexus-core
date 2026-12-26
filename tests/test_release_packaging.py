@@ -42,16 +42,6 @@ def test_install_guidance_uses_unambiguous_distribution_name() -> None:
         assert "nexus-core[" not in text.replace("pw-nexus-core[", ""), path
 
 
-def test_public_install_guidance_uses_runtime_version_placeholder() -> None:
-    expected = "pw-nexus-core[mcp]=={version}"
-    for relative in (
-        "src/nexus_core/app/llms_txt.py",
-        "src/nexus_core/app/mcp_guide.py",
-    ):
-        text = (ROOT / relative).read_text(encoding="utf-8")
-        assert expected in text, relative
-
-
 def test_publish_workflow_is_tag_bound_and_tokenless() -> None:
     workflow = (ROOT / ".github" / "workflows" / "publish-pypi.yml").read_text(encoding="utf-8")
 

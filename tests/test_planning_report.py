@@ -365,7 +365,7 @@ def test_wealth_roadmap_replay_is_deterministic_with_same_metadata() -> None:
 
 
 def _build(body: dict[str, Any]) -> Any:
-    return _client().post("/mcp/tools/build_planning_report", json=body)
+    return _client().post("/api/planning/tools/build_planning_report", json=body)
 
 
 def _direct_build(body: dict[str, Any]) -> dict[str, Any]:

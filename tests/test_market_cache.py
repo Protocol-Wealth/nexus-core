@@ -4,12 +4,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
-from nexus_core.app.routes import build_router
 from nexus_core.data.market import CachedMarketData, UsageTrackingMarketData
 from nexus_core.data.providers import PriceBar, Quote
 
@@ -77,28 +71,3 @@ def test_usage_report_aggregates_tracked_providers() -> None:
     report = cached.usage_report()
     assert report["tracked_providers"][0]["provider"] == "mboum"
     assert report["tracked_providers"][0]["get_quote"] == 1
-
-
-def test_usage_endpoint_reports_stats() -> None:
-    market = CachedMarketData(
-        _CountingProvider(),
-        tracked=[UsageTrackingMarketData(_CountingProvider(), "mboum")],
-    )
-    market.get_quote("AAPL")  # one miss recorded
-    app = FastAPI()
-    app.include_router(build_router(engine=object(), market=market, macro=object()))  # type: ignore[arg-type]
-    with TestClient(app) as client:
-        r = client.get("/api/usage")
-    assert r.status_code == 200
-    body: dict[str, Any] = r.json()
-    assert "cache" in body and body["cache"]["misses"] == 1
-    assert body["tracked_providers"][0]["provider"] == "mboum"
-    assert r.headers["cache-control"] == "public, max-age=30"
-
-
-def test_usage_endpoint_empty_when_no_report() -> None:
-    # A plain provider without usage_report → endpoint returns {} gracefully.
-    app = FastAPI()
-    app.include_router(build_router(engine=object(), market=_CountingProvider(), macro=object()))  # type: ignore[arg-type]
-    with TestClient(app) as client:
-        assert client.get("/api/usage").json() == {}
