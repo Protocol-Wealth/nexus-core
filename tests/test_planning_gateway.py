@@ -12,10 +12,10 @@ from typing import Any
 
 import pytest
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.testclient import TestClient
 
+from nexus_core.app.main import create_app
 from nexus_core.app.planning import CONTRACT_VERSION, build_planning_router
 from nexus_core.app.planning import gateway as planning_gateway
 from nexus_core.app.planning.contract import PlanningInfeasibleError, PlanningInputError
@@ -54,16 +54,8 @@ class _FakeMarket:
         ]
 
 
-def _client(*, cors: bool = False) -> TestClient:
+def _client() -> TestClient:
     app = FastAPI()
-    if cors:
-        app.add_middleware(
-            CORSMiddleware,
-            allow_origins=["*"],
-            allow_methods=["*"],
-            allow_headers=["*"],
-            allow_credentials=False,
-        )
     app.include_router(
         build_planning_router(market=_FakeMarket(), regime_engine=_FakeRegimeEngine())
     )
@@ -935,8 +927,8 @@ def test_non_json_body_returns_400() -> None:
     assert r.status_code == 400
 
 
-def test_cors_preflight_allows_custom_pw_headers() -> None:
-    r = _client(cors=True).options(
+def test_cors_preflight_returns_no_allow_headers() -> None:
+    r = TestClient(create_app(market=_FakeMarket())).options(
         "/api/planning/tools/glide_path",
         headers={
             "Origin": "https://pwplan.example",
@@ -944,9 +936,7 @@ def test_cors_preflight_allows_custom_pw_headers() -> None:
             "Access-Control-Request-Headers": "content-type,x-pw-contract-version,x-pw-audit-id,x-pw-subject-ref",
         },
     )
-    assert r.status_code in (200, 204)
-    allow = r.headers.get("access-control-allow-headers", "").lower()
-    assert "x-pw-contract-version" in allow or allow == "*"
+    assert not any(name.lower().startswith("access-control-allow-") for name in r.headers)
 
 
 def test_rmd_happy_path() -> None:

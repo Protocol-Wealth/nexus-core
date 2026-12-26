@@ -69,6 +69,9 @@ def _serve_http(host: str, port: int) -> None:
         create_app(),
         host=host,
         port=port,
+        # The platform front end terminates TLS and forwards the scheme so redirects
+        # keep HTTPS. Trust all peers only because the deployed service is reachable
+        # solely through that front end.
         proxy_headers=True,
         forwarded_allow_ips="*",
     )

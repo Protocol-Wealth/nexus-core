@@ -324,7 +324,10 @@ def _accounting_server() -> object:
     return _configured_server(price_historian=PriceHistorian([_FixedAccountingPriceSource()]))
 
 
-def test_accounting_tools_register_on_stdio_server() -> None:
+def test_accounting_tools_register_only_in_full_profile(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nexus_core.app import mcp_mount
+
+    monkeypatch.delenv("NEXUS_PUBLIC_MCP_PROFILE", raising=False)
     full_server = _accounting_server()
     full_tools = {
         tool.name: tool
@@ -335,6 +338,25 @@ def test_accounting_tools_register_on_stdio_server() -> None:
         assert full_tools[tool_id].parameters["required"] == ["body"]
         assert full_tools[tool_id].parameters["properties"]["body"]["type"] == "object"
         assert full_tools[tool_id].annotations.read_only_hint is True
+
+    monkeypatch.setenv("NEXUS_PUBLIC_MCP_PROFILE", "demo")
+    monkeypatch.setattr(
+        mcp_mount,
+        "build_default_historian",
+        lambda: pytest.fail("demo profile must not construct an accounting historian"),
+    )
+    demo_server = _configured_server()
+    demo_names = _tool_names(demo_server)
+    assert demo_names.isdisjoint(_ACCOUNTING_TOOL_IDS)
+    demo_describe = json.loads(_call_registered_text(demo_server, "describe"))
+    assert "accounting" not in demo_describe["categories"]
+    assert demo_describe["contract_versions"] == {}
+
+
+def test_invalid_mcp_profile(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NEXUS_PUBLIC_MCP_PROFILE", "invalid")
+    with pytest.raises(ValueError, match="NEXUS_PUBLIC_MCP_PROFILE.*demo.*full"):
+        _configured_server()
 
 
 def test_accounting_discovery_uses_top_level_describe_without_collision() -> None:

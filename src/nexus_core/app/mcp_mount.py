@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Callable
 from typing import Any
 
@@ -452,7 +453,7 @@ def build_configured_server(
     irmaa_headroom, plus build_planning_report), and the four accounting
     calculation tools (price_history, decode_onchain_events, compute_cost_basis,
     onchain_pnl_report). Planning and accounting both reuse their REST handler
-    registries.
+    registries. The demo profile registers only closed-world tools.
 
     Args:
         regime_engine: Configured regime engine.
@@ -462,7 +463,14 @@ def build_configured_server(
 
     Raises:
         ImportError: If ``fastmcp`` is not installed (``build_server`` guards).
+        ValueError: If the configured MCP profile is invalid.
     """
+    profile = os.environ.get("NEXUS_PUBLIC_MCP_PROFILE", "full")
+    if profile == "demo":
+        return build_server(name="nexus-core", disclaimer=TERSE, tool_profile="demo")
+    if profile != "full":
+        raise ValueError("NEXUS_PUBLIC_MCP_PROFILE must be 'demo' or 'full'")
+
     historian = price_historian or build_default_historian()
     planning_tools = _build_planning_mcp_tools(market, regime_engine)
     accounting_tools = _build_accounting_mcp_tools(historian)
