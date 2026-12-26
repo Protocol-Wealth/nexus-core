@@ -58,7 +58,9 @@ def test_irmaa_ladder_svg_marks_cliff_and_escapes() -> None:
     assert root.tag.endswith("svg")
     assert "Cliff $218,000" in svg
     assert "&lt;Test&gt;" in svg
-    assert "#d55e00" in svg  # crossed cliff uses vermilion
+    after = root.find('{*}rect[@opacity="0.88"]')
+    assert after is not None
+    assert after.attrib["fill"] == "#d55e00"
 
 
 def test_chart_renderers_reject_empty_or_negative_inputs() -> None:
