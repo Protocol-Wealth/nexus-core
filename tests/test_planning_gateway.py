@@ -2483,3 +2483,39 @@ def test_single_person_contribution_adds_each_year_before_retirement() -> None:
         assert client.post(url, json={**body, "annualContribution": bad}).status_code == 400
     retired = {**body, "retirementAge": 45, "annualContribution": 10000}
     assert client.post(url, json=retired).status_code == 400
+
+
+@pytest.mark.parametrize(
+    ("years", "expected"),
+    [
+        ({"baseYear": 2027}, 2027),
+        ({"baseYear": 2027, "taxYear": 2026}, 2026),
+        ({"baseYear": 2025}, 2026),
+        ({}, 2026),
+    ],
+)
+@pytest.mark.parametrize(
+    ("tool", "inputs"),
+    [
+        (
+            "project_cash_flow",
+            {
+                "retirementAge": 65,
+                "currentIncome": 100_000,
+                "currentExpenses": 40_000,
+                "currentPortfolio": 0,
+            },
+        ),
+        (
+            "income_layering",
+            {"spendingTarget": 70_000, "accountBalances": {"traditional": 250_000}},
+        ),
+    ],
+)
+def test_projection_tax_year_follows_base_year(
+    tool: str, inputs: dict[str, Any], years: dict[str, int], expected: int
+) -> None:
+    body = {"currentAge": 64, "terminalAge": 66, "filingStatus": "single", **inputs, **years}
+    response = _call_gateway_tool(tool, body)
+    assert response.status_code == 200
+    assert _response_json(response)["assumptions"]["taxTableYear"] == expected
