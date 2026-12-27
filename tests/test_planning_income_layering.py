@@ -431,6 +431,7 @@ def test_income_layering_gateway_rejects_stream_labels() -> None:
             "currentAge": 65,
             "terminalAge": 66,
             "spendingTarget": 60_000,
+            "filingStatus": "married_joint",
             "incomeStreams": [
                 {
                     "kind": "pension",
@@ -505,6 +506,7 @@ def test_income_layering_gateway_rejects_explicit_invalid_fra_age() -> None:
             "currentAge": 65,
             "terminalAge": 66,
             "spendingTarget": 60_000,
+            "filingStatus": "married_joint",
             "socialSecurity": {"piaMonthly": 2_000, "claimAge": 67, "fraAge": 0},
         },
     )

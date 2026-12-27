@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Breaking: a filing status is required.** `project_cash_flow` and
+  `income_layering` previously assumed `married_joint`, and `irmaa_headroom`
+  assumed `single` when no `irmaa_table` was sent. A request without one now
+  returns 400. `survivorFilingStatus` still defaults to `single`.
 - **Projections use their own start year for taxes.** `project_cash_flow` and
   `income_layering` take the tax year from `baseYear` when `taxYear` is
   omitted. A 2027 projection previously used the 2026 tables.

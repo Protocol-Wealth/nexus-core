@@ -768,9 +768,7 @@ def _projection_tax_year(body: dict[str, Any], base_year: int | None) -> int:
 
 def project_cash_flow_tool(body: dict[str, Any]) -> dict[str, Any]:
     """``project_cash_flow`` — year-by-year cash flow + net worth + lifetime tax."""
-    filing_status = body.get("filingStatus", "married_joint")
-    if not isinstance(filing_status, str):
-        raise PlanningInputError("filingStatus must be a string or omitted")
+    filing_status = _as_filing_status(body)
     base_year = body.get("baseYear")
     if base_year is not None and (isinstance(base_year, bool) or not isinstance(base_year, int)):
         raise PlanningInputError("baseYear must be an integer or omitted")
@@ -796,7 +794,7 @@ def project_cash_flow_tool(body: dict[str, Any]) -> dict[str, Any]:
             current_income=_as_number(body, "currentIncome"),
             current_expenses=_as_number(body, "currentExpenses"),
             current_portfolio=current_portfolio,
-            filing_status=cast(Any, filing_status),
+            filing_status=filing_status,
             income_growth_rate=_optional_number(body, "incomeGrowthRate", 0.03),
             expense_inflation_rate=expense_inflation_rate,
             expected_return=_optional_number(body, "expectedReturn", 0.05),
@@ -911,9 +909,7 @@ def income_layering_tool(body: dict[str, Any]) -> dict[str, Any]:
         raise PlanningInputError(
             f"income_layering only accepts {', '.join(sorted(allowed))}; got {sorted(extra)}"
         )
-    filing_status = body.get("filingStatus", "married_joint")
-    if not isinstance(filing_status, str):
-        raise PlanningInputError("filingStatus must be a string or omitted")
+    filing_status = _as_filing_status(body)
     base_year = body.get("baseYear")
     if base_year is not None and (isinstance(base_year, bool) or not isinstance(base_year, int)):
         raise PlanningInputError("baseYear must be an integer or omitted")
@@ -936,7 +932,7 @@ def income_layering_tool(body: dict[str, Any]) -> dict[str, Any]:
             earned_income=_optional_number(body, "earnedIncome", 0.0),
             wage_growth_rate=_optional_number(body, "wageGrowthRate", 0.03),
             spending_inflation_rate=_optional_number(body, "spendingInflationRate", 0.025),
-            filing_status=cast(Any, filing_status),
+            filing_status=filing_status,
             tax_year=tax_year,
             base_year=base_year,
             social_security=_parse_social_security_income(body),
@@ -3477,7 +3473,7 @@ def _opt_num(body: dict[str, Any], key: str, default: float) -> float:
 def _resolve_engine_filing_status(raw: Any) -> FilingStatus:
     """Accept the contract codes (single/mfj/mfs) or the engine's own statuses."""
     if not isinstance(raw, str):
-        raise PlanningInputError("filing_status must be a string")
+        raise PlanningInputError("filing_status is required: single, mfj or mfs")
     if raw in ("single", "mfj", "mfs"):
         return engine_filing_status(cast("Any", raw))
     if raw in ("married_joint", "married_separate", "head_of_household"):
@@ -3492,7 +3488,7 @@ def irmaa_headroom_tool(body: dict[str, Any]) -> dict[str, Any]:
         if raw_table is not None:
             table = IrmaaTable.from_dict(raw_table)
         else:
-            fs = _resolve_engine_filing_status(body.get("filing_status", "single"))
+            fs = _resolve_engine_filing_status(body.get("filing_status"))
             # Omitted, the tiers published for the target premium year are used
             # (the newest registered tiers when that year is not yet published).
             source_year = body.get("source_year", _as_int(body, "target_premium_year"))

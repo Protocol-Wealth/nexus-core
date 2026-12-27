@@ -138,6 +138,7 @@ def test_project_cash_flow_tool_rejects_tax_year_before_oldest_table() -> None:
                 "currentIncome": 100_000,
                 "currentExpenses": 40_000,
                 "currentPortfolio": 0,
+                "filingStatus": "married_joint",
                 "taxYear": 2025,
             }
         )

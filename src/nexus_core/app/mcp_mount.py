@@ -103,7 +103,7 @@ _PLANNING_TOOL_DESCRIPTIONS = {
         "worth, and the age the portfolio is exhausted, if ever. The deterministic "
         "companion to the Monte-Carlo fan chart. Pass `currentAge`, `retirementAge`, "
         "`terminalAge`, `currentIncome`, `currentExpenses`, and either "
-        "`currentPortfolio` or S8 `accountBalances` + optional `filingStatus`, "
+        "`currentPortfolio` or S8 `accountBalances` + `filingStatus`, "
         "`incomeGrowthRate`, `expenseInflationRate`, "
         "`healthcareInflationRate`, optional `ltcShock`, `expectedReturn`, "
         "`retirementIncome`, `incomeStreams` (age-bounded pension/annuity payments), `currentLiabilities`, `baseYear`. "

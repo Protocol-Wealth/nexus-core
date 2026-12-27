@@ -1501,6 +1501,7 @@ def test_project_cash_flow_happy_path() -> None:
 def test_project_cash_flow_ltc_shock_adds_explicit_expense_rows() -> None:
     payload = {
         "contractVersion": "0.1.0",
+        "filingStatus": "married_joint",
         "currentAge": 78,
         "retirementAge": 65,
         "terminalAge": 84,
@@ -1534,6 +1535,7 @@ def test_project_cash_flow_ltc_shock_adds_explicit_expense_rows() -> None:
 def test_project_cash_flow_ltc_shock_supports_late_age_horizon() -> None:
     payload = {
         "contractVersion": "0.1.0",
+        "filingStatus": "married_joint",
         "currentAge": 120,
         "retirementAge": 65,
         "terminalAge": 125,
@@ -1562,6 +1564,7 @@ def test_project_cash_flow_ltc_shock_rejects_private_nested_fields() -> None:
         "project_cash_flow",
         {
             "contractVersion": "0.1.0",
+            "filingStatus": "married_joint",
             "currentAge": 78,
             "retirementAge": 65,
             "terminalAge": 84,
@@ -1637,6 +1640,7 @@ def test_project_cash_flow_bad_horizon_400() -> None:
         "project_cash_flow",
         {
             "contractVersion": "0.1.0",
+            "filingStatus": "married_joint",
             "currentAge": 60,
             "retirementAge": 65,
             "terminalAge": 55,
@@ -1647,6 +1651,38 @@ def test_project_cash_flow_bad_horizon_400() -> None:
     )
     assert response.status_code == 400
     assert "terminal_age" in _response_text(response)
+
+
+@pytest.mark.parametrize(
+    ("tool", "field"),
+    [
+        ("project_cash_flow", "filingStatus"),
+        ("income_layering", "filingStatus"),
+        ("irmaa_headroom", "filing_status"),
+    ],
+)
+def test_missing_filing_status_400(tool: str, field: str) -> None:
+    bodies: dict[str, dict[str, Any]] = {
+        "project_cash_flow": {
+            "currentAge": 40,
+            "retirementAge": 65,
+            "terminalAge": 90,
+            "currentIncome": 100_000,
+            "currentExpenses": 50_000,
+            "currentPortfolio": 100_000,
+        },
+        "income_layering": {"currentAge": 65, "terminalAge": 66, "spendingTarget": 60_000},
+        "irmaa_headroom": {
+            "target_premium_year": 2028,
+            "magi_ex_conversion": 90_000,
+            "per_person": 1,
+            "inflation": 0.02,
+            "buffer": 5_000,
+        },
+    }
+    response = _call_gateway_tool(tool, bodies[tool])
+    assert response.status_code == 400
+    assert field in _response_text(response)
 
 
 def test_project_cash_flow_bad_filing_status_400() -> None:
@@ -1664,7 +1700,7 @@ def test_project_cash_flow_bad_filing_status_400() -> None:
         },
     )
     assert response.status_code == 400
-    assert "filing_status" in _response_text(response)
+    assert "filingStatus must be one of" in _response_text(response)
 
 
 def test_cashflow_planning_bridge_gateway() -> None:
