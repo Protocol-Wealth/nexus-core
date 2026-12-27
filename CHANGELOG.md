@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Projections use their own start year for taxes.** `project_cash_flow` and
+  `income_layering` take the tax year from `baseYear` when `taxYear` is
+  omitted. A 2027 projection previously used the 2026 tables.
 - **Long-term capital gains are stacked on taxable ordinary income.** The
   planning tax estimate takes the standard deduction off ordinary income first,
   lets any unused deduction shelter the gain, and taxes the gain at the

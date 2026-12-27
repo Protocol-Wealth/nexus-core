@@ -754,6 +754,18 @@ def _optional_number_map(body: dict[str, Any], key: str) -> dict[str, float] | N
     return out
 
 
+def _projection_tax_year(body: dict[str, Any], base_year: int | None) -> int:
+    """The tax year a projection starts in: ``taxYear``, else ``baseYear``.
+
+    A ``baseYear`` before the default table year keeps the default, because no
+    older table is registered.
+    """
+    tax_year = _optional_int(body, "taxYear")
+    if tax_year is not None:
+        return tax_year
+    return DEFAULT_TAX_YEAR if base_year is None else max(base_year, DEFAULT_TAX_YEAR)
+
+
 def project_cash_flow_tool(body: dict[str, Any]) -> dict[str, Any]:
     """``project_cash_flow`` — year-by-year cash flow + net worth + lifetime tax."""
     filing_status = body.get("filingStatus", "married_joint")
@@ -762,7 +774,7 @@ def project_cash_flow_tool(body: dict[str, Any]) -> dict[str, Any]:
     base_year = body.get("baseYear")
     if base_year is not None and (isinstance(base_year, bool) or not isinstance(base_year, int)):
         raise PlanningInputError("baseYear must be an integer or omitted")
-    tax_year = _optional_int(body, "taxYear")
+    tax_year = _projection_tax_year(body, base_year)
     account_balances = _optional_number_map(body, "accountBalances")
     account_returns = _optional_number_map(body, "accountReturns")
     if "currentPortfolio" in body:
@@ -792,7 +804,7 @@ def project_cash_flow_tool(body: dict[str, Any]) -> dict[str, Any]:
             income_streams=_parse_income_streams(body),
             current_liabilities=_optional_number(body, "currentLiabilities", 0.0),
             base_year=base_year,
-            tax_year=DEFAULT_TAX_YEAR if tax_year is None else tax_year,
+            tax_year=tax_year,
             account_balances=account_balances,
             account_returns=account_returns,
             early_withdrawal_penalty_age=_optional_number(body, "earlyWithdrawalPenaltyAge", 59.5),
@@ -905,7 +917,7 @@ def income_layering_tool(body: dict[str, Any]) -> dict[str, Any]:
     base_year = body.get("baseYear")
     if base_year is not None and (isinstance(base_year, bool) or not isinstance(base_year, int)):
         raise PlanningInputError("baseYear must be an integer or omitted")
-    tax_year = _optional_int(body, "taxYear")
+    tax_year = _projection_tax_year(body, base_year)
     retirement_age = _optional_int(body, "retirementAge")
     bracket_fill = body.get("bracketFillTargetRate")
     if bracket_fill is not None and (
@@ -925,7 +937,7 @@ def income_layering_tool(body: dict[str, Any]) -> dict[str, Any]:
             wage_growth_rate=_optional_number(body, "wageGrowthRate", 0.03),
             spending_inflation_rate=_optional_number(body, "spendingInflationRate", 0.025),
             filing_status=cast(Any, filing_status),
-            tax_year=DEFAULT_TAX_YEAR if tax_year is None else tax_year,
+            tax_year=tax_year,
             base_year=base_year,
             social_security=_parse_social_security_income(body),
             spouse_social_security=_parse_social_security_income(body, "spouseSocialSecurity"),
