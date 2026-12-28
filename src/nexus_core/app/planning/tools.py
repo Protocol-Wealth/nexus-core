@@ -25,7 +25,7 @@ from dataclasses import asdict, dataclass, replace
 from decimal import Decimal, DecimalException
 from typing import Any, cast
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic.alias_generators import to_camel
 
 from ... import __version__
@@ -987,13 +987,13 @@ def cashflow_planning_bridge_tool(body: dict[str, Any]) -> dict[str, Any]:
 class _HouseholdAlmRequest(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, extra="forbid", allow_inf_nan=False)
 
-    liquid_reserves: Decimal
-    monthly_fixed_obligations: Decimal
-    monthly_primary_earned_income: Decimal
-    monthly_other_earned_income: Decimal
-    monthly_passive_income: Decimal
-    monthly_flexible_spending: Decimal
-    shock_fraction: Decimal
+    liquid_reserves: Decimal = Field(ge=0)
+    monthly_fixed_obligations: Decimal = Field(ge=0)
+    monthly_primary_earned_income: Decimal = Field(ge=0)
+    monthly_other_earned_income: Decimal = Field(ge=0)
+    monthly_passive_income: Decimal = Field(ge=0)
+    monthly_flexible_spending: Decimal = Field(ge=0)
+    shock_fraction: Decimal = Field(ge=0, le=1)
 
 
 def household_alm_snapshot_tool(body: dict[str, Any]) -> dict[str, Any]:
