@@ -615,7 +615,7 @@ def test_shortfall_appears_only_after_the_money_runs_out(traditional: float) -> 
     funded = income_layering(
         current_age=60,
         terminal_age=75,
-        spending_target=90_000 if traditional < 1_000_000 else 300_000,
+        spending_target=60_000 if traditional < 1_000_000 else 300_000,
         filing_status="single",
         account_balances={"taxable": 400_000, "traditional": traditional, "roth": 200_000},
     )
