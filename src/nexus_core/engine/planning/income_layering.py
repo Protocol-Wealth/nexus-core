@@ -523,7 +523,8 @@ def _gross_up_withdrawal_need(
         residency_change=residency_change,
         projection_year=projection_year,
     )
-    for _ in range(6):
+    # Each pass funds the tax on the last one. Six left up to $157 a year unfunded in plans with money left.
+    for _ in range(20):
         withdrawals: dict[str, float] = {
             account_type: gross
             for account_type, (gross, _) in _withdrawal_rows_by_type(plan["withdrawals"]).items()
@@ -921,9 +922,11 @@ def income_layering(
         year_state_tax = sum(state_tax_by_source.values())
         year_federal_tax = year_tax - year_state_tax
         net_income = year_gross - year_tax
+        # Layers and taxes are rounded to the cent, which can leave a few cents. That is not a shortfall.
         gap = max(0.0, spending - net_income)
+        gap = gap if gap >= 0.1 else 0.0
         surplus = max(0.0, net_income - spending)
-        if gap > 0.004 and first_gap_age is None:
+        if gap > 0 and first_gap_age is None:
             first_gap_age = age
         effective_rate = year_tax / year_gross if year_gross > 0.0 else 0.0
         total_spending += spending
