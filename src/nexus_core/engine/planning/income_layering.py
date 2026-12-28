@@ -922,9 +922,9 @@ def income_layering(
         year_state_tax = sum(state_tax_by_source.values())
         year_federal_tax = year_tax - year_state_tax
         net_income = year_gross - year_tax
-        # Under half a dollar is cent rounding in the tax passes, not a shortfall.
+        # Layers and taxes are rounded to the cent, which can leave a few cents. That is not a shortfall.
         gap = max(0.0, spending - net_income)
-        gap = gap if gap >= 0.5 else 0.0
+        gap = gap if gap >= 0.1 else 0.0
         surplus = max(0.0, net_income - spending)
         if gap > 0 and first_gap_age is None:
             first_gap_age = age

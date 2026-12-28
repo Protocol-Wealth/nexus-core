@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **`income_layering` no longer reports a shortfall while money remains.** The
   withdrawal calculation stopped before the tax on each withdrawal was fully
   funded, so funded plans showed small yearly gaps and a `firstGapAge`. It now
-  runs until it settles, and a gap under half a dollar is treated as rounding.
+  runs until it settles, and a gap under ten cents is treated as rounding.
   Rebuild saved results that show a small gap.
 
 - **Breaking: a filing status is required.** `project_cash_flow` and
