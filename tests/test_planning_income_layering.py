@@ -608,3 +608,28 @@ def test_couple_cola_waits_for_both_claims_and_survivor_uses_own(reverse: bool) 
     )
     notes = " ".join(result["assumptions"]["socialSecurityNotes"])
     assert "equal ages" in notes and "died first" in notes
+
+
+@pytest.mark.parametrize("traditional", [600_000, 8_000_000])
+def test_shortfall_appears_only_after_the_money_runs_out(traditional: float) -> None:
+    funded = income_layering(
+        current_age=60,
+        terminal_age=75,
+        spending_target=60_000 if traditional < 1_000_000 else 300_000,
+        filing_status="single",
+        account_balances={"taxable": 400_000, "traditional": traditional, "roth": 200_000},
+    )
+    assert sum(funded["years"][-1]["endingAccountBalances"].values()) > 0
+    assert funded["rollups"]["firstGapAge"] is None
+    assert funded["rollups"]["totalGap"] == 0
+
+    short = income_layering(
+        current_age=60,
+        terminal_age=75,
+        spending_target=90_000,
+        filing_status="single",
+        account_balances={"taxable": 100_000, "traditional": 100_000, "roth": 0},
+    )
+    first = next(year for year in short["years"] if year["gap"] > 0)
+    assert first["age"] == short["rollups"]["firstGapAge"]
+    assert sum(first["endingAccountBalances"].values()) == pytest.approx(0, abs=1)
