@@ -923,7 +923,7 @@ def income_layering(
         year_federal_tax = year_tax - year_state_tax
         net_income = year_gross - year_tax
         # Layers and taxes are rounded to the cent, which can leave a few cents. That is not a shortfall.
-        gap = max(0.0, spending - net_income)
+        gap = round(max(0.0, spending - net_income), 2)
         gap = gap if gap >= 0.1 else 0.0
         surplus = max(0.0, net_income - spending)
         if gap > 0 and first_gap_age is None:
