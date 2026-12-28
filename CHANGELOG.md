@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **`income_layering` accepts a confirmed zero Social Security benefit** for one
   person or both, and returns no Social Security income. The claiming tools
   still need at least one positive PIA, since there is nothing to compare.
+- **`income_layering` no longer reports a shortfall while money remains.** The
+  withdrawal calculation stopped before the tax on each withdrawal was fully
+  funded, so funded plans showed small yearly gaps and a `firstGapAge`. It now
+  runs until it settles, and a gap under half a dollar is treated as rounding.
+  Rebuild saved results that show a small gap.
 
 - **Breaking: a filing status is required.** `project_cash_flow` and
   `income_layering` previously assumed `married_joint`, and `irmaa_headroom`
