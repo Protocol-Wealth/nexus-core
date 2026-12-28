@@ -1055,7 +1055,9 @@ def income_layering(
                         "spouse died before claiming.",
                     ]
                 }
-                if spouse_social_security is not None
+                if social_security is not None
+                and spouse_social_security is not None
+                and (social_security.pia_monthly or spouse_social_security.pia_monthly)
                 else {}
             ),
             "bracketFillTargetRate": bracket_fill_target_rate,

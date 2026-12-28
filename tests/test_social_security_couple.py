@@ -262,7 +262,9 @@ def test_two_zero_pias_have_nothing_to_compare() -> None:
 
 @pytest.mark.parametrize("spouse", [None, SocialSecurityIncome(0, 67)])
 def test_timeline_runs_with_confirmed_zero_benefits(spouse: SocialSecurityIncome | None) -> None:
-    def run(own: SocialSecurityIncome | None, other: SocialSecurityIncome | None) -> list[object]:
+    def run(
+        own: SocialSecurityIncome | None, other: SocialSecurityIncome | None
+    ) -> dict[str, object]:
         return income_layering(
             current_age=66,
             terminal_age=71,
@@ -271,9 +273,13 @@ def test_timeline_runs_with_confirmed_zero_benefits(spouse: SocialSecurityIncome
             social_security=own,
             spouse_social_security=other,
             account_balances={"taxable": 500_000},
-        )["years"]
+        )
 
-    assert run(SocialSecurityIncome(0, 67), spouse) == run(None, None)
+    zero, none = run(SocialSecurityIncome(0, 67), spouse), run(None, None)
+    assert (zero["years"], zero["rollups"]) == (none["years"], none["rollups"])
+    assumptions = zero["assumptions"]
+    assert isinstance(assumptions, dict)
+    assert "socialSecurityNotes" not in assumptions
     with pytest.raises(ValueError, match="claim_age"):
         run(SocialSecurityIncome(0, 61), spouse)
 
