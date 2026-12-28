@@ -170,11 +170,11 @@ def _couple_benefits(
         raise ValueError("spousal_rate must be in [0, 1]")
     start = max(primary_claim_age, spouse_claim_age)
 
-    def worker(pia: float, other: float, age: int, fra: int) -> _WorkerBenefit:
+    def worker(who: str, pia: float, other: float, age: int, fra: int) -> _WorkerBenefit:
         if not isinstance(age, int) or not _MIN_CLAIM_AGE <= age <= _MAX_CLAIM_AGE:
-            raise ValueError("claim_age must be between 62 and 70")
+            raise ValueError(f"{who} claim_age must be between 62 and 70")
         if not _MIN_CLAIM_AGE < fra <= _MAX_CLAIM_AGE:
-            raise ValueError("fra_age must be in (62, 70]")
+            raise ValueError(f"{who} fra_age must be in (62, 70]")
         own = pia * _benefit_factor(age, fra)
         # SSA POMS RS 00615.250 and .694: early filing cannot lower the
         # offset below PIA, while delayed credits count against the excess.
@@ -183,8 +183,8 @@ def _couple_benefits(
         return _WorkerBenefit(own, excess, factor)
 
     return (
-        worker(primary_pia, spouse_pia, primary_claim_age, primary_fra_age),
-        worker(spouse_pia, primary_pia, spouse_claim_age, spouse_fra_age),
+        worker("primary", primary_pia, spouse_pia, primary_claim_age, primary_fra_age),
+        worker("spouse", spouse_pia, primary_pia, spouse_claim_age, spouse_fra_age),
         start,
     )
 

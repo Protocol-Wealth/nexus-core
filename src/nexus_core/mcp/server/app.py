@@ -44,7 +44,6 @@ except ImportError:  # pragma: no cover
     ToolAnnotations = None  # type: ignore[assignment,misc]
 
 from ... import __version__
-from ...app.planning.contract import CONTRACT_VERSION as PLANNING_CONTRACT_VERSION
 from ...data.derivatives import DeribitClient, MboumOptionsClient
 from ...data.onchain import DefiLlamaClient
 from ...data.providers import MacroDataProvider, MarketDataProvider
@@ -361,9 +360,7 @@ def build_server(
         planning contract version. Read this to learn how to address assets — the
         same coin uses different ids per tool (see ``symbology``)."""
         described_contract_versions = (
-            {}
-            if demo_profile
-            else {"planning": PLANNING_CONTRACT_VERSION, **(contract_versions or {})}
+            {} if demo_profile else {"planning": "0.1.0", **(contract_versions or {})}
         )
         categories = (
             {
@@ -421,7 +418,7 @@ def build_server(
                     "crypto_options": "Deribit code, e.g. BTC, ETH, SOL, XRP, TRX, AVAX",
                     "fred_series": "FRED series id, e.g. DGS10, DFII10, DTWEXBGS",
                 },
-                "planning_contract_version": PLANNING_CONTRACT_VERSION,
+                "planning_contract_version": "0.1.0",
                 "contract_versions": described_contract_versions,
             },
             filters,
