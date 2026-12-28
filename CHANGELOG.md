@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Planning contract 0.2.0 changes the meaning of `spousalMonthlyBenefit`.**
+  It now reports only the spousal excess added to each worker's own benefit.
+  The household snapshot, income timeline and couple optimizer use the same
+  calculation in either order. One PIA may be zero. Tied optimizer scores
+  prioritize earlier claims by the higher-PIA worker, then longer life
+  expectancy and higher FRA. The timeline adds `assumptions.socialSecurityNotes`
+  for couples (income layering result schema 0.1.5). Refresh cached planning
+  results and update displays that previously compared own and spousal amounts.
+
 - **Breaking: a filing status is required.** `project_cash_flow` and
   `income_layering` previously assumed `married_joint`, and `irmaa_headroom`
   assumed `single` when no `irmaa_table` was sent. A request without one now

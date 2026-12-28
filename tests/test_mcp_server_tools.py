@@ -257,7 +257,7 @@ def test_planning_tool_call_echoes_contract_version() -> None:
     }
     result = asyncio.run(server.call_tool("glide_path", {"body": body}))  # type: ignore[attr-defined]
     text = result.content[0].text
-    assert '"contractVersion": "0.1.0"' in text
+    assert '"contractVersion": "0.2.0"' in text
     assert "equityWeightByAge" in text
     assert "not investment, tax, legal, or financial advice" in text.lower()
 
@@ -827,7 +827,7 @@ def test_describe_reports_symbology_and_contract() -> None:
 
     server = _configured_server()
     body = json.loads(_call_text(server, "describe", {}))
-    assert body["planning_contract_version"] == "0.1.0"
+    assert body["planning_contract_version"] == "0.2.0"
     assert "BTC-USD" in body["symbology"]["crypto_scoring"]
     assert "bitcoin" in body["symbology"]["crypto_quotes"]
     assert "monte_carlo_decumulation" in body["categories"]["planning"]

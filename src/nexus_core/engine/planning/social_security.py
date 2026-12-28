@@ -22,7 +22,9 @@ for deterministic planning illustrations. Pure + deterministic.
 
 from __future__ import annotations
 
-from typing import Any, cast
+from dataclasses import dataclass
+from math import isfinite
+from typing import Any
 
 _EARLY_FIRST_36 = 5.0 / 9.0 / 100.0  # per month, first 36 months early
 _EARLY_BEYOND_36 = 5.0 / 12.0 / 100.0  # per month, beyond 36 months early
@@ -61,13 +63,6 @@ def _breakeven_age(
     # monthly_e * (T - earlier) == monthly_l * (T - later)  (the ×12 cancels)
     age = (monthly_later * later - monthly_earlier * earlier) / (monthly_later - monthly_earlier)
     return round(age, 1)
-
-
-def _claim_row(result: dict[str, Any], claim_age: int, field: str) -> dict[str, Any]:
-    for row in result["byClaimAge"]:
-        if row["claimAge"] == claim_age:
-            return cast(dict[str, Any], row)
-    raise ValueError(f"{field} must be between {_MIN_CLAIM_AGE} and {_MAX_CLAIM_AGE}")
 
 
 def spouse_benefit_reduction_factor(*, claim_age: int, fra_age: int) -> float:
@@ -141,6 +136,65 @@ def social_security_claiming(
     }
 
 
+_COUPLE_LIMITS = (
+    "Assumes equal ages and ignores months within a year. The benefit calculation omits "
+    "the earnings test, divorced-spouse and child-in-care rules, and taxation."
+)
+
+
+@dataclass(frozen=True, slots=True)
+class _WorkerBenefit:
+    own: float
+    excess: float
+    factor: float
+
+
+def _couple_benefits(
+    *,
+    primary_pia: float,
+    spouse_pia: float,
+    primary_claim_age: int,
+    spouse_claim_age: int,
+    primary_fra_age: int,
+    spouse_fra_age: int,
+    spousal_rate: float = 0.5,
+) -> tuple[_WorkerBenefit, _WorkerBenefit, int]:
+    """Monthly components and first joint claim age on a common age axis."""
+    if not isfinite(primary_pia) or not isfinite(spouse_pia):
+        raise ValueError("PIAs must be finite")
+    if min(primary_pia, spouse_pia) < 0:
+        raise ValueError("PIAs must be non-negative")
+    if primary_pia == spouse_pia == 0:
+        raise ValueError("at least one spouse must have a positive PIA")
+    if not 0.0 <= spousal_rate <= 1.0:
+        raise ValueError("spousal_rate must be in [0, 1]")
+    start = max(primary_claim_age, spouse_claim_age)
+
+    def worker(pia: float, other: float, age: int, fra: int) -> _WorkerBenefit:
+        if not isinstance(age, int) or not _MIN_CLAIM_AGE <= age <= _MAX_CLAIM_AGE:
+            raise ValueError("claim_age must be between 62 and 70")
+        if not _MIN_CLAIM_AGE < fra <= _MAX_CLAIM_AGE:
+            raise ValueError("fra_age must be in (62, 70]")
+        own = pia * _benefit_factor(age, fra)
+        # SSA POMS RS 00615.250 and .694: early filing cannot lower the
+        # offset below PIA, while delayed credits count against the excess.
+        factor = spouse_benefit_reduction_factor(claim_age=start, fra_age=fra)
+        excess = max(0.0, spousal_rate * other - max(pia, own)) * factor
+        return _WorkerBenefit(own, excess, factor)
+
+    return (
+        worker(primary_pia, spouse_pia, primary_claim_age, primary_fra_age),
+        worker(spouse_pia, primary_pia, spouse_claim_age, spouse_fra_age),
+        start,
+    )
+
+
+def _survivor_monthly(deceased_pia: float, deceased_benefit: float, factor: float = 1.0) -> float:
+    """Apply the widow(er) limit after age reduction, before the survivor's own offset."""
+    limit = max(0.825 * deceased_pia, deceased_benefit)
+    return min(limit, max(deceased_pia, deceased_benefit) * factor)
+
+
 def household_social_security_benefits(
     *,
     primary_pia_monthly: float,
@@ -151,43 +205,33 @@ def household_social_security_benefits(
     spouse_fra_age: int = 67,
     spousal_rate: float = 0.5,
 ) -> dict[str, Any]:
-    """Simplified two-person Social Security benefit snapshot.
+    """Monthly payments after both claims and survivor scenarios at or past FRA."""
+    primary, spouse, _ = _couple_benefits(
+        primary_pia=primary_pia_monthly,
+        spouse_pia=spouse_pia_monthly,
+        primary_claim_age=primary_claim_age,
+        spouse_claim_age=spouse_claim_age,
+        primary_fra_age=primary_fra_age,
+        spouse_fra_age=spouse_fra_age,
+        spousal_rate=spousal_rate,
+    )
 
-    The helper is intentionally deterministic and PII-free. It computes each
-    worker's own claimed benefit, a spouse benefit of up to ``spousal_rate`` of
-    the other worker's PIA reduced when both file before the recipient's FRA, the
-    household benefit while both are receiving benefits, and survivor monthly
-    amounts if either worker dies. It does not model earnings tests, deemed
-    filing, GPO/WEP, divorced spouse rules, or child-in-care rules.
-    """
-
-    if not 0.0 <= spousal_rate <= 1.0:
-        raise ValueError("spousal_rate must be in [0, 1]")
-    primary = social_security_claiming(pia_monthly=primary_pia_monthly, fra_age=primary_fra_age)
-    spouse = social_security_claiming(pia_monthly=spouse_pia_monthly, fra_age=spouse_fra_age)
-    primary_row = _claim_row(primary, primary_claim_age, "primary_claim_age")
-    spouse_row = _claim_row(spouse, spouse_claim_age, "spouse_claim_age")
-    primary_own = float(primary_row["monthlyBenefit"])
-    spouse_own = float(spouse_row["monthlyBenefit"])
-    # This snapshot uses whole claim ages on a common timeline.
-    both_filed = max(primary_claim_age, spouse_claim_age)
-
-    def worker(age: int, fra: int, own: float, other_pia: float) -> dict[str, float]:
-        factor = spouse_benefit_reduction_factor(claim_age=both_filed, fra_age=fra)
-        spousal = other_pia * spousal_rate * factor
+    def worker(age: int, fra: int, benefit: _WorkerBenefit) -> dict[str, float]:
+        own = round(benefit.own, 2)
+        excess = round(benefit.excess, 2)
         return {
             "claimAge": age,
             "fraAge": fra,
             "ownMonthlyBenefit": own,
-            "spousalReductionFactor": round(factor, 6),
-            "spousalMonthlyBenefit": round(spousal, 2),
-            "payableMonthlyBenefit": round(max(own, spousal), 2),
+            "spousalReductionFactor": round(benefit.factor, 6),
+            "spousalMonthlyBenefit": excess,
+            "payableMonthlyBenefit": round(own + excess, 2),
         }
 
-    first = worker(primary_claim_age, primary_fra_age, primary_own, spouse_pia_monthly)
-    second = worker(spouse_claim_age, spouse_fra_age, spouse_own, primary_pia_monthly)
-    survivor_if_primary_dies = max(spouse_own, primary_own, 0.825 * primary_pia_monthly)
-    survivor_if_spouse_dies = max(primary_own, spouse_own, 0.825 * spouse_pia_monthly)
+    first = worker(primary_claim_age, primary_fra_age, primary)
+    second = worker(spouse_claim_age, spouse_fra_age, spouse)
+    survivor_if_primary_dies = max(spouse.own, _survivor_monthly(primary_pia_monthly, primary.own))
+    survivor_if_spouse_dies = max(primary.own, _survivor_monthly(spouse_pia_monthly, spouse.own))
     return {
         "primary": first,
         "spouse": second,
@@ -198,8 +242,12 @@ def household_social_security_benefits(
         "survivorIfSpouseDiesMonthlyBenefit": round(survivor_if_spouse_dies, 2),
         "notes": [
             "Simplified household Social Security illustration; not an SSA benefit determination.",
-            "Each worker receives the larger of own or spousal benefits after both file, assuming equal ages.",
-            "Survivor benefit is modeled as the larger of the survivor's own benefit or the deceased worker's claimed benefit with an 82.5% PIA floor.",
+            _COUPLE_LIMITS,
+            "Each worker keeps their own benefit. Spousal excess starts once both claim, "
+            "reduced separately if that happens before the recipient's FRA.",
+            "At or past full retirement age, compare the survivor's own benefit with the "
+            "deceased's claimed benefit floored at 82.5% of the deceased's PIA. "
+            "The survivor receives the larger amount.",
         ],
     }
 

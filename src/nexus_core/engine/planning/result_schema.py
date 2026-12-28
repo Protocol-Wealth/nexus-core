@@ -441,6 +441,7 @@ def income_layering_result_schema() -> dict[str, Any]:
             "taxableWithdrawalGainFraction": _RATE,
             "socialSecurityClaimAge": {"type": ["integer", "null"]},
             "socialSecurityFraAge": {"type": ["integer", "null"]},
+            "socialSecurityNotes": _STRING_ARRAY,
             "spouseSocialSecurityClaimAge": {"type": ["integer", "null"]},
             "spouseSocialSecurityFraAge": {"type": ["integer", "null"]},
             "bracketFillTargetRate": {"type": ["number", "null"]},
@@ -461,7 +462,7 @@ def income_layering_result_schema() -> dict[str, Any]:
     }
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "https://nexusmcp.site/schemas/income-layering-result-0.1.4.json",
+        "$id": "https://nexusmcp.site/schemas/income-layering-result-0.1.5.json",
         "title": "IncomeLayeringResult",
         "description": "PII-free output of the income_layering planning tool.",
         "type": "object",

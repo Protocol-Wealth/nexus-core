@@ -2315,7 +2315,7 @@ def test_roth_analysis_on_registered_years_has_no_table_year_line(
 def test_two_worker_snapshot_and_survivors() -> None:
     path = "/api/planning/tools/household_social_security_benefits"
     request = {
-        "contractVersion": "0.1.0",
+        "contractVersion": CONTRACT_VERSION,
         "primaryPiaMonthly": 3000,
         "spousePiaMonthly": 800,
         "primaryClaimAge": 67,
@@ -2332,6 +2332,9 @@ def test_two_worker_snapshot_and_survivors() -> None:
     assert body["householdMonthlyBenefit"] == 4500
     assert body["survivorIfPrimaryDiesMonthlyBenefit"] == 3000
     assert body["survivorIfSpouseDiesMonthlyBenefit"] == 3000
+    single_earner = {**request, "spousePiaMonthly": 0}
+    assert client.post(path, json=single_earner).json()["spouse"]["spousalMonthlyBenefit"] == 1500
+    assert client.post(path, json={**single_earner, "primaryPiaMonthly": 0}).status_code == 400
     for invalid in (
         {"primaryClaimAge": 61},
         {"spouseFraAge": 66.5},

@@ -137,7 +137,7 @@ def test_household_social_security_survivor_step_down_and_filing_status() -> Non
         spending_target=0.0,
         filing_status="married_joint",
         base_year=2026,
-        social_security=SocialSecurityIncome(pia_monthly=3_000.0, claim_age=67),
+        social_security=SocialSecurityIncome(pia_monthly=3_000.0, claim_age=62),
         spouse_social_security=SocialSecurityIncome(pia_monthly=800.0, claim_age=67),
         survivor_year=2028,
         survivor_filing_status="single",
@@ -149,8 +149,9 @@ def test_household_social_security_survivor_step_down_and_filing_status() -> Non
     survivor_ss = next(
         layer for layer in result["years"][2]["layers"] if layer["source"] == "social_security"
     )
-    assert first_ss["gross"] == pytest.approx(54_000.0)
-    assert survivor_ss["gross"] == pytest.approx(36_000.0)
+    assert first_ss["gross"] == (2100 + 1500) * 12
+    # No identified decedent, so use the larger claim without the 2475 widow(er) limit.
+    assert survivor_ss["gross"] == 2100 * 12
     assert result["years"][0]["filingStatus"] == "married_joint"
     assert result["years"][2]["filingStatus"] == "single"
     assert result["years"][2]["survivorActive"] is True
@@ -368,7 +369,7 @@ def test_income_layering_gateway_happy_path_and_disclaimer() -> None:
     )
 
     assert status == 200
-    assert body["contractVersion"] == "0.1.0"
+    assert body["contractVersion"] == "0.2.0"
     assert body["years"][0]["year"] == 2026
     assert body["assumptions"]["withdrawalOrder"] == ["rmd", "taxable", "traditional", "roth"]
     assert body["assumptions"]["taxTableSource"].startswith("IRS Rev. Proc.")
@@ -519,7 +520,7 @@ def test_income_layering_schema_exposes_wire_shape() -> None:
     schema = income_layering_result_schema()
 
     assert schema["title"] == "IncomeLayeringResult"
-    assert schema["$id"].endswith("income-layering-result-0.1.4.json")
+    assert schema["$id"].endswith("income-layering-result-0.1.5.json")
     assert "years" in schema["properties"]
     assert "rollups" in schema["properties"]
     layer_props = schema["properties"]["years"]["items"]["properties"]["layers"]["items"][
@@ -533,6 +534,7 @@ def test_income_layering_schema_exposes_wire_shape() -> None:
     assert "taxTableSource" in schema["properties"]["assumptions"]["properties"]
     assert "residencyChange" in schema["properties"]["assumptions"]["properties"]
     assert "survivorActive" in schema["properties"]["years"]["items"]["properties"]
+    assert "socialSecurityNotes" in schema["properties"]["assumptions"]["properties"]
     assert "spouseSocialSecurityClaimAge" in schema["properties"]["assumptions"]["properties"]
 
 
@@ -573,3 +575,36 @@ def test_yearly_tax_view_separates_modelled_gain_from_withdrawal_and_fill() -> N
     assert second["taxableWithdrawalGain"] == 0
     assert "bracket_fill" in _sources(first)
     assert first["totalTax"] > 0
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_couple_cola_waits_for_both_claims_and_survivor_uses_own(reverse: bool) -> None:
+    high = SocialSecurityIncome(3000, 67, cola_rate=0.02)
+    low = SocialSecurityIncome(1000, 62, cola_rate=0.03)
+    result = income_layering(
+        current_age=66,
+        terminal_age=69,
+        base_year=2026,
+        spending_target=0,
+        filing_status="married_joint",
+        survivor_year=2029,
+        social_security=low if reverse else high,
+        spouse_social_security=high if reverse else low,
+    )
+    gross = [
+        layer["gross"]
+        for year in result["years"]
+        for layer in year["layers"]
+        if layer["source"] == "social_security"
+    ]
+    assert gross == pytest.approx(
+        [
+            12 * 700 * 1.03**4,
+            12 * (3000 + 1200 * 1.03**5),
+            12 * (3000 * 1.02 + 1200 * 1.03**6),
+            12 * 3000 * 1.02**2,
+        ],
+        abs=0.01,
+    )
+    notes = " ".join(result["assumptions"]["socialSecurityNotes"])
+    assert "equal ages" in notes and "died first" in notes

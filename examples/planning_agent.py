@@ -56,7 +56,7 @@ SYSTEM_PROMPT = (
     "'emf_regime', and the user's de-identified portfolio.\n"
     "  4. If asked about withdrawals, use tax_aware_withdrawal.\n"
     "The planning tools take the request as a single JSON object in a `body` "
-    "argument matching the planning wire contract (contractVersion 0.1.0). "
+    "argument matching the planning wire contract (contractVersion 0.2.0). "
     "Plan on age, never date of birth; never invent or request identity fields. "
     "Report the success probability and the regime context plainly, and always "
     "note these are illustrative model results, not advice or a guarantee."

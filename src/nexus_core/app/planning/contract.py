@@ -20,7 +20,7 @@ from __future__ import annotations
 from typing import Any
 
 #: The planning contract version. Bump on any breaking request/response change.
-CONTRACT_VERSION = "0.1.0"
+CONTRACT_VERSION = "0.2.0"
 
 _MAX_PUBLIC_ERROR_CHARS = 500
 _TRACEBACK_MARKERS = (
