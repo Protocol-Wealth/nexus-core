@@ -64,6 +64,9 @@ def test_income_shock_parameterized_and_full_loss() -> None:
         shock_fraction="0.33",
     )
     assert result["disclaimer"] == MC_DISCLAIMER
+    assert result["monthlyPrimaryEarnedIncome"] == "10000.00"
+    assert result["monthlyOtherEarnedIncome"] == "2000.00"
+    assert result["monthlyPassiveIncome"] == "500.00"
     by_label = {row["label"]: row for row in result["scenarios"]}
     assert by_label["baseline"]["monthlySurplusOrDeficit"] == "4500.00"
     assert by_label["baseline"]["runwayMonths"] is None
@@ -82,6 +85,9 @@ def test_income_shock_custom_fraction() -> None:
         liquid_reserves="10000",
         monthly_fixed_obligations="5000",
         monthly_primary_earned_income="6000",
+        monthly_other_earned_income=0,
+        monthly_flexible_spending=0,
+        monthly_passive_income=0,
         shock_fraction="0.5",
     )
     partial = result["scenarios"][1]
@@ -95,6 +101,9 @@ def test_household_alm_snapshot_assembles_all_metrics() -> None:
         liquid_reserves=Decimal("45000"),
         monthly_fixed_obligations=Decimal("5000"),
         monthly_primary_earned_income=Decimal("9000"),
+        monthly_other_earned_income=0,
+        monthly_flexible_spending=0,
+        shock_fraction="0.33",
         monthly_passive_income=Decimal("1000"),
     )
     assert snap["fixedBurnRunwayMonths"] == "9.0"
@@ -115,5 +124,36 @@ def test_rejects_floats_bools_negatives_and_out_of_range_shock() -> None:
             liquid_reserves="1000",
             monthly_fixed_obligations="500",
             monthly_primary_earned_income="1000",
+            monthly_other_earned_income=0,
+            monthly_flexible_spending=0,
+            monthly_passive_income=0,
             shock_fraction="1.25",
         )
+
+
+@pytest.mark.parametrize("calculate", [income_shock, household_alm_snapshot])
+@pytest.mark.parametrize(
+    "field",
+    [
+        "monthly_other_earned_income",
+        "monthly_passive_income",
+        "monthly_flexible_spending",
+        "shock_fraction",
+    ],
+)
+def test_shock_requires_stated_inputs(calculate, field: str) -> None:
+    inputs = {
+        "liquid_reserves": 0,
+        "monthly_fixed_obligations": 0,
+        "monthly_primary_earned_income": 0,
+        "monthly_other_earned_income": 0,
+        "monthly_passive_income": 0,
+        "monthly_flexible_spending": 0,
+        "shock_fraction": 0,
+    }
+    del inputs[field]
+    with pytest.raises(TypeError, match=field):
+        calculate(**inputs)
+    for value in (None, "  "):
+        with pytest.raises(ValueError, match=field):
+            calculate(**inputs, **{field: value})

@@ -127,6 +127,13 @@ _PLANNING_TOOL_DESCRIPTIONS = {
         "account nicknames, household records, notes, approvals, or audit state. "
         "JSON request object in `body`."
     ),
+    "household_alm_snapshot": (
+        "Calculate fixed-cost runway, passive income coverage and cash flow under partial "
+        "and total loss of primary earnings. Supply liquidReserves, monthlyFixedObligations, "
+        "monthlyPrimaryEarnedIncome, monthlyOtherEarnedIncome, monthlyPassiveIncome, "
+        "monthlyFlexibleSpending and shockFraction (0 to 1) in `body` as nonnegative "
+        "numbers or decimal strings. State zeros explicitly."
+    ),
     "cash_reserve_analysis": (
         "Cash-reserve coverage against essential spending and optional total-spend "
         "secondary target: target reserve, gaps, months covered, and reserve status. "
@@ -446,7 +453,7 @@ def build_configured_server(
     FRED economic series, DefiLlama TVL, the options pricing/overlay + Deribit
     crypto-option tools, and the planning tools (monte_carlo_decumulation,
     solve_goal, risk_based_guardrails, analyze_goals, project_cash_flow, cashflow_planning_bridge,
-    cash_reserve_analysis, budget_pacing_projection, education_funding,
+    household_alm_snapshot, cash_reserve_analysis, budget_pacing_projection, education_funding,
     education_vehicle_rules, income_layering, glide_path, tax_aware_withdrawal,
     correlation_matrix,
     historical_blend,

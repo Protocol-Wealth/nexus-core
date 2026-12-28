@@ -190,6 +190,7 @@ _PLANNING_TOOL_IDS = {
     "analyze_goals",
     "project_cash_flow",
     "cashflow_planning_bridge",
+    "household_alm_snapshot",
     "cash_reserve_analysis",
     "budget_pacing_projection",
     "education_funding",
