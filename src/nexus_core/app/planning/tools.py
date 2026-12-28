@@ -611,8 +611,8 @@ def household_social_security_benefits_tool(body: dict[str, Any]) -> dict[str, A
 
     def pia(key: str) -> float:
         amount = _finite_number(_require(body, key), key)
-        if not 0 < amount <= 100_000:
-            raise PlanningInputError(f"{key} must be positive and at most 100000")
+        if not 0 <= amount <= 100_000:
+            raise PlanningInputError(f"{key} must be non-negative and at most 100000")
         return amount
 
     def age(key: str, minimum: int) -> int:
@@ -621,9 +621,12 @@ def household_social_security_benefits_tool(body: dict[str, Any]) -> dict[str, A
             raise PlanningInputError(f"{key} must be between {minimum} and 70")
         return value
 
+    primary, spouse = pia("primaryPiaMonthly"), pia("spousePiaMonthly")
+    if primary == spouse == 0:
+        raise PlanningInputError("at least one spouse must have a positive PIA")
     return household_social_security_benefits(
-        primary_pia_monthly=pia("primaryPiaMonthly"),
-        spouse_pia_monthly=pia("spousePiaMonthly"),
+        primary_pia_monthly=primary,
+        spouse_pia_monthly=spouse,
         primary_claim_age=age("primaryClaimAge", 62),
         spouse_claim_age=age("spouseClaimAge", 62),
         primary_fra_age=age("primaryFraAge", 63),

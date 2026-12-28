@@ -155,8 +155,12 @@ _PLANNING_TOOL_DESCRIPTIONS = {
         "streams, forced RMDs, and tax-aware portfolio withdrawals. Optional "
         "bracket-fill shows additional traditional withdrawals up to a target "
         "federal marginal rate; optional state/residency fields add illustrative "
-        "state-tax layers; optional spouse/survivor fields model household Social "
-        "Security and filing-status transitions. De-identified numeric inputs only. "
+        "state-tax layers. Same-age spouses may have one zero PIA. Own benefits and "
+        "spousal excess grow at each person's COLA from their claim age. Excess starts "
+        "when both claim. Survivor years use the larger claimed own benefit, which can "
+        "understate income if the higher earner claimed early and died first, and misstate it "
+        "if either spouse died before claiming. "
+        "Survivor years also switch filing status. De-identified numeric inputs only. "
         "JSON request object in `body`."
     ),
     "glide_path": "Equity-weight glide path by age across the horizon. JSON request object in `body`.",
@@ -215,8 +219,10 @@ _PLANNING_TOOL_DESCRIPTIONS = {
         "Two-worker Social Security illustration with both survivor cases. In body, send "
         "primaryPiaMonthly, spousePiaMonthly, primaryClaimAge, spouseClaimAge, "
         "primaryFraAge and spouseFraAge as numbers only. Whole claim ages 62-70 and FRA ages "
-        "63-70. Assumes same-age workers, both filed, survivor at full retirement age. "
-        "Omits earnings test, deemed filing and GPO/WEP."
+        "63-70. One PIA may be zero. For equal ages, payableMonthlyBenefit adds "
+        "spousalMonthlyBenefit (only the separately reduced excess) to the own benefit "
+        "once both claim. Survivor amounts assume full retirement age or later and "
+        "apply the widow(er) limit."
     ),
     "social_security_claiming": (
         "Social Security claiming-age: benefit at each claim age 62-70 from the "

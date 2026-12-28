@@ -42,7 +42,7 @@ def test_household_social_security_spousal_and_survivor_benefits() -> None:
 
     assert out["primary"]["ownMonthlyBenefit"] == 3_000.0
     assert out["spouse"]["ownMonthlyBenefit"] == 800.0
-    assert out["spouse"]["spousalMonthlyBenefit"] == 1_500.0
+    assert out["spouse"]["spousalMonthlyBenefit"] == 700.0
     assert out["spouse"]["payableMonthlyBenefit"] == 1_500.0
     assert out["householdMonthlyBenefit"] == 4_500.0
     assert out["survivorIfPrimaryDiesMonthlyBenefit"] == 3_000.0
@@ -58,8 +58,8 @@ def test_household_social_security_reduces_early_spousal_benefit() -> None:
     )
 
     assert out["spouse"]["spousalReductionFactor"] == pytest.approx(0.65)
-    assert out["spouse"]["spousalMonthlyBenefit"] == 975.0
-    assert out["spouse"]["payableMonthlyBenefit"] == 975.0
+    assert out["spouse"]["spousalMonthlyBenefit"] == 455.0
+    assert out["spouse"]["payableMonthlyBenefit"] == 1015.0
 
 
 @pytest.mark.parametrize(
@@ -101,4 +101,4 @@ def test_spousal_payment_waits_for_worker() -> None:
     out = household_social_security_benefits(
         primary_pia_monthly=3000, spouse_pia_monthly=800, primary_claim_age=67, spouse_claim_age=62
     )
-    assert out["spouse"]["payableMonthlyBenefit"] == 1500
+    assert out["spouse"]["payableMonthlyBenefit"] == 1260

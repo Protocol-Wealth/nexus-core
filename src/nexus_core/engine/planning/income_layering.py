@@ -24,7 +24,7 @@ from typing import Any, Literal
 
 from .bracket_headroom import bracket_headroom
 from .income_model import ss_taxable
-from .social_security import social_security_claiming, spouse_benefit_reduction_factor
+from .social_security import _COUPLE_LIMITS, _couple_benefits, social_security_claiming
 from .state_tax import (
     IncomeSource,
     StateResidencyChange,
@@ -184,27 +184,28 @@ def _household_ss_annual_at_age(
     age: int,
     survivor_active: bool,
 ) -> float:
-    primary_own = _ss_annual_at_age(primary, age)
-    spouse_own = _ss_annual_at_age(spouse, age)
     if spouse is None:
-        return primary_own
-    if survivor_active:
-        return max(primary_own, spouse_own)
-    spouse_spousal = 0.0
-    if primary is not None and age >= primary.claim_age and age >= spouse.claim_age:
-        spouse_factor = spouse_benefit_reduction_factor(
-            claim_age=spouse.claim_age,
-            fra_age=spouse.fra_age,
-        )
-        spouse_spousal = (
-            primary.pia_monthly
-            * 0.5
-            * spouse_factor
-            * 12.0
-            * (1.0 + spouse.cola_rate) ** (age - spouse.claim_age)
-        )
-    spouse_payable = max(spouse_own, spouse_spousal)
-    return primary_own + spouse_payable
+        return _ss_annual_at_age(primary, age)
+    if primary is None:
+        raise ValueError("spouse_social_security requires social_security")
+    first, second, start = _couple_benefits(
+        primary_pia=primary.pia_monthly,
+        spouse_pia=spouse.pia_monthly,
+        primary_claim_age=primary.claim_age,
+        spouse_claim_age=spouse.claim_age,
+        primary_fra_age=primary.fra_age,
+        spouse_fra_age=spouse.fra_age,
+    )
+
+    def annual(ss: SocialSecurityIncome, own: float, excess: float) -> float:
+        if age < ss.claim_age:
+            return 0.0
+        monthly = own + (excess if age >= start and not survivor_active else 0.0)
+        return monthly * 12 * (1 + ss.cola_rate) ** (age - ss.claim_age)
+
+    a = annual(primary, first.own, first.excess)
+    b = annual(spouse, second.own, second.excess)
+    return max(a, b) if survivor_active else a + b
 
 
 def validate_income_streams(income_streams: tuple[IncomeStream, ...]) -> None:
@@ -711,7 +712,8 @@ def income_layering(
         _check_int("social_security.claim_age", social_security.claim_age)
         _check_int("social_security.fra_age", social_security.fra_age)
         _check_rate("social_security.cola_rate", social_security.cola_rate)
-        _ss_annual_benefit(social_security)
+        if spouse_social_security is None:
+            _ss_annual_benefit(social_security)
     if spouse_social_security is not None:
         if social_security is None:
             raise ValueError("spouse_social_security requires social_security")
@@ -721,7 +723,6 @@ def income_layering(
         _check_int("spouse_social_security.claim_age", spouse_social_security.claim_age)
         _check_int("spouse_social_security.fra_age", spouse_social_security.fra_age)
         _check_rate("spouse_social_security.cola_rate", spouse_social_security.cola_rate)
-        _ss_annual_benefit(spouse_social_security)
     if survivor_filing_status not in _FILING_STATUSES:
         raise ValueError(f"survivor_filing_status must be one of {', '.join(_FILING_STATUSES)}")
     if survivor_year is not None:
@@ -1040,6 +1041,21 @@ def income_layering(
             "spouseSocialSecurityFraAge": None
             if spouse_social_security is None
             else spouse_social_security.fra_age,
+            **(
+                {
+                    "socialSecurityNotes": [
+                        _COUPLE_LIMITS + " The timeline estimates taxes separately.",
+                        "Spousal excess starts once both claim. Each person's COLA applies to "
+                        "their own benefit and excess from their own claim age.",
+                        "The survivor receives the larger claimed own benefit because the timeline "
+                        "does not identify who died. This can understate income if the higher "
+                        "earner claimed early and died first, and misstate it if either "
+                        "spouse died before claiming.",
+                    ]
+                }
+                if spouse_social_security is not None
+                else {}
+            ),
             "bracketFillTargetRate": bracket_fill_target_rate,
             "survivorYear": survivor_year,
             "survivorFilingStatus": survivor_filing_status if survivor_year is not None else None,

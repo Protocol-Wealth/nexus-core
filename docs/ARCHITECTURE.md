@@ -262,6 +262,26 @@ The gateway (`app/planning/gateway.py`) rejects identity-shaped keys anywhere in
 the request body and echoes `contractVersion: "0.1.0"` on success. The composite
 Roth/IRMAA case object has its own `PLANNING_CONTRACT_VERSION = "1.1.0"`.
 
+### Couple Social Security
+
+The household snapshot, income timeline and couple optimizer share the monthly
+calculation in `social_security.py`. At least one PIA must be positive. Each
+worker keeps their own claimed benefit. From the later claim age, add only the
+positive difference between half the other PIA and the larger of own PIA and
+own benefit, reduced for the recipient's age then. See
+[42 USC 402(b), (c), (k), (q) and (r)](https://www.law.cornell.edu/uscode/text/42/402)
+and SSA guidance on [early filing](https://secure.ssa.gov/poms.nsf/lnx/0300615250)
+and [delayed credits](https://secure.ssa.gov/poms.nsf/lnx/0300615694).
+
+The snapshot reports this excess in `spousalMonthlyBenefit` and the sum in
+`payableMonthlyBenefit`. Its two survivor cases apply the optimizer's widow(er)
+limit at or past full retirement age. The timeline assumes equal ages and
+whole years. Each person's COLA grows both components from their own claim age.
+Since `survivorYear` does not identify the deceased, the timeline uses the
+larger claimed own benefit. This can understate income when the higher earner
+claimed early and died first, and misstate it when either spouse dies before
+claiming. See `assumptions.socialSecurityNotes`.
+
 ### Household Monte Carlo
 
 For `monte_carlo_decumulation`, the optional `household` object replaces
