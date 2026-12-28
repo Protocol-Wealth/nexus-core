@@ -164,8 +164,6 @@ def _couple_benefits(
         raise ValueError("PIAs must be finite")
     if min(primary_pia, spouse_pia) < 0:
         raise ValueError("PIAs must be non-negative")
-    if primary_pia == spouse_pia == 0:
-        raise ValueError("at least one spouse must have a positive PIA")
     if not 0.0 <= spousal_rate <= 1.0:
         raise ValueError("spousal_rate must be in [0, 1]")
     start = max(primary_claim_age, spouse_claim_age)
@@ -206,6 +204,8 @@ def household_social_security_benefits(
     spousal_rate: float = 0.5,
 ) -> dict[str, Any]:
     """Monthly payments after both claims and survivor scenarios at or past FRA."""
+    if primary_pia_monthly == spouse_pia_monthly == 0:
+        raise ValueError("at least one spouse must have a positive PIA")
     primary, spouse, _ = _couple_benefits(
         primary_pia=primary_pia_monthly,
         spouse_pia=spouse_pia_monthly,

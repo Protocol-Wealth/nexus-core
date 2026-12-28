@@ -164,10 +164,12 @@ def _validate_accounts(
 def _ss_annual_benefit(ss: SocialSecurityIncome | None) -> float:
     if ss is None:
         return 0.0
-    result = social_security_claiming(pia_monthly=ss.pia_monthly, fra_age=ss.fra_age)
+    # A confirmed zero benefit is a valid plan input. The claiming tool, which
+    # compares claim ages, still needs a positive PIA.
+    result = social_security_claiming(pia_monthly=ss.pia_monthly or 1.0, fra_age=ss.fra_age)
     for row in result["byClaimAge"]:
         if row["claimAge"] == ss.claim_age:
-            return float(row["annualBenefit"])
+            return float(row["annualBenefit"]) if ss.pia_monthly else 0.0
     raise ValueError("social_security.claim_age must be between 62 and 70")
 
 
@@ -1053,7 +1055,9 @@ def income_layering(
                         "spouse died before claiming.",
                     ]
                 }
-                if spouse_social_security is not None
+                if social_security is not None
+                and spouse_social_security is not None
+                and (social_security.pia_monthly or spouse_social_security.pia_monthly)
                 else {}
             ),
             "bracketFillTargetRate": bracket_fill_target_rate,

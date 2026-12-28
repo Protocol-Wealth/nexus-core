@@ -265,7 +265,8 @@ Roth/IRMAA case object has its own `PLANNING_CONTRACT_VERSION = "1.1.0"`.
 ### Couple Social Security
 
 The household snapshot, income timeline and couple optimizer share the monthly
-calculation in `social_security.py`. At least one PIA must be positive. Each
+calculation in `social_security.py`. The snapshot and
+optimizer need one positive PIA. The timeline also accepts zero for everyone. Each
 worker keeps their own claimed benefit. From the later claim age, add only the
 positive difference between half the other PIA and the larger of own PIA and
 own benefit, reduced for the recipient's age then. See
