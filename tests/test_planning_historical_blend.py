@@ -218,7 +218,7 @@ def test_historical_blend_gateway_happy_path_and_disclaimer() -> None:
     )
 
     assert status == 200
-    assert body["contractVersion"] == "0.2.0"
+    assert body["contractVersion"] == "0.1.0"
     assert body["asOf"] == "2026-03-31"
     assert body["startMonth"] == "2025-01"
     assert body["endMonth"] == "2026-03"

@@ -116,7 +116,7 @@ def test_risk_profile_allocation_is_well_formed() -> None:
     assert all(0.0 <= w <= 1.0 for w in body["weights"].values())
     assert {ac["id"] for ac in body["assetClasses"]} == set(_SUBSET)
     assert body["disclaimer"]  # gateway attaches the MC disclaimer
-    assert body["contractVersion"] == "0.2.0"
+    assert body["contractVersion"] == "0.1.0"
 
 
 def test_conservative_is_lower_vol_than_aggressive() -> None:

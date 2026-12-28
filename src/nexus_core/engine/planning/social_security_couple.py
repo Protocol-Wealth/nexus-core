@@ -105,7 +105,7 @@ def _evaluate_pair(
     # Before filing, retain PIA plus any credits earned through death (at most age 70).
     benefit_age = claim_age
     if first_death < claim_age:
-        benefit_age = max(first_death, deceased_fra)
+        benefit_age = max(first_death + 1, deceased_fra)
     deceased_benefit = deceased_pia * _benefit_factor(benefit_age, deceased_fra)
     surv_factor = survivor_reduction_factor(
         survivor_age=first_death + 1, survivor_fra_age=survivor_fra

@@ -158,7 +158,8 @@ _PLANNING_TOOL_DESCRIPTIONS = {
         "state-tax layers. Same-age spouses may have one zero PIA. Own benefits and "
         "spousal excess grow at each person's COLA from their claim age. Excess starts "
         "when both claim. Survivor years use the larger claimed own benefit, which can "
-        "understate income if the higher earner claimed early and died first. "
+        "understate income if the higher earner claimed early and died first, and misstate it "
+        "if either spouse died before claiming. "
         "Survivor years also switch filing status. De-identified numeric inputs only. "
         "JSON request object in `body`."
     ),

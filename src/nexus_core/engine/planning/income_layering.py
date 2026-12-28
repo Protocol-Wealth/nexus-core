@@ -1049,7 +1049,8 @@ def income_layering(
                         "their own benefit and excess from their own claim age.",
                         "The survivor receives the larger claimed own benefit because the timeline "
                         "does not identify who died. This can understate income if the higher "
-                        "earner claimed early and died first.",
+                        "earner claimed early and died first, and misstate it if either "
+                        "spouse died before claiming.",
                     ]
                 }
                 if spouse_social_security is not None

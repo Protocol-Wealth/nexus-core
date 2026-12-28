@@ -87,8 +87,8 @@ def test_swap_symmetry_for_optimal_total(lower_pia: int) -> None:
         (62, 62, 63, 12 * 1650),
         # At 64, 1 - .285 * 3/7 rounds to .877857. Keep it through 85 (22 years).
         (67, 63, 85, 22 * 12 * 2000 * 0.877857),
-        # Death at 68 earns one year of credits before filing: 2000 * 1.08 = 2160.
-        (70, 68, 69, 12 * 2160),
+        # Paid through 68, so two years of credits accrue before death: 2000 * 1.16 = 2320.
+        (70, 68, 69, 12 * 2320),
         # Ages 68-70: the 82.5% floor exceeds the age-62 benefit of 70% of PIA.
         (62, 67, 70, 3 * 12 * 0.825 * 2000),
     ],

@@ -369,7 +369,7 @@ def test_income_layering_gateway_happy_path_and_disclaimer() -> None:
     )
 
     assert status == 200
-    assert body["contractVersion"] == "0.2.0"
+    assert body["contractVersion"] == "0.1.0"
     assert body["years"][0]["year"] == 2026
     assert body["assumptions"]["withdrawalOrder"] == ["rmd", "taxable", "traditional", "roth"]
     assert body["assumptions"]["taxTableSource"].startswith("IRS Rev. Proc.")

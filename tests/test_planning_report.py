@@ -394,7 +394,7 @@ def test_build_report_happy_path() -> None:
     assert report["regime"] == "HARD_ASSET"  # includeRegime defaults true
     # build_planning_report carries the comprehensive disclaimer.
     assert "Operated by Protocol Wealth" in body["disclaimer"]
-    assert body["contractVersion"] == "0.2.0"
+    assert body["contractVersion"] == "0.1.0"
 
 
 def test_build_report_exclude_regime() -> None:

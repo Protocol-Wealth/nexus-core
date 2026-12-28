@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- **Planning contract 0.2.0 changes the meaning of `spousalMonthlyBenefit`.**
+- **Couple Social Security pays own benefit plus spousal excess.**
+  `spousalMonthlyBenefit` changes meaning; planning contract stays `0.1.0`.
   It now reports only the spousal excess added to each worker's own benefit.
   The household snapshot, income timeline and couple optimizer use the same
   calculation in either order. One PIA may be zero. Tied optimizer scores

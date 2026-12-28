@@ -259,7 +259,7 @@ gateway discovery response (`GET /api/planning/tools`): query the running
 service, not a document.
 
 The gateway (`app/planning/gateway.py`) rejects identity-shaped keys anywhere in
-the request body and echoes `contractVersion: "0.2.0"` on success. The composite
+the request body and echoes `contractVersion: "0.1.0"` on success. The composite
 Roth/IRMAA case object has its own `PLANNING_CONTRACT_VERSION = "1.1.0"`.
 
 ### Couple Social Security
@@ -279,7 +279,8 @@ limit at or past full retirement age. The timeline assumes equal ages and
 whole years. Each person's COLA grows both components from their own claim age.
 Since `survivorYear` does not identify the deceased, the timeline uses the
 larger claimed own benefit. This can understate income when the higher earner
-claimed early and died first. See `assumptions.socialSecurityNotes`.
+claimed early and died first, and misstate it when either spouse dies before
+claiming. See `assumptions.socialSecurityNotes`.
 
 ### Household Monte Carlo
 
