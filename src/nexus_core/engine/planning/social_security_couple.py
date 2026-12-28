@@ -185,6 +185,8 @@ def optimize_couple_social_security(
         raise ValueError("discount_rate must be in [0, 0.15]")
     if top_n < 1:
         raise ValueError("top_n must be >= 1")
+    if primary_pia_monthly == spouse_pia_monthly == 0:
+        raise ValueError("at least one spouse must have a positive PIA")
 
     scores: list[CoupleClaimPairScore] = []
     for p_age in range(_MIN_CLAIM_AGE, _MAX_CLAIM_AGE + 1):

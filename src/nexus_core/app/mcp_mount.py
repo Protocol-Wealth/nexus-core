@@ -155,7 +155,7 @@ _PLANNING_TOOL_DESCRIPTIONS = {
         "streams, forced RMDs, and tax-aware portfolio withdrawals. Optional "
         "bracket-fill shows additional traditional withdrawals up to a target "
         "federal marginal rate; optional state/residency fields add illustrative "
-        "state-tax layers. Same-age spouses may have one zero PIA. Own benefits and "
+        "state-tax layers. A zero PIA is valid for either or both same-age spouses. Own benefits and "
         "spousal excess grow at each person's COLA from their claim age. Excess starts "
         "when both claim. Survivor years use the larger claimed own benefit, which can "
         "understate income if the higher earner claimed early and died first, and misstate it "

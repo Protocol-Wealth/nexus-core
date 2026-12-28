@@ -246,20 +246,36 @@ def test_all_claim_pairs_agree_at_70_in_either_order(low: int, reverse: bool) ->
             assert after[x, y] - before[x, y] == pytest.approx(12 * monthly, abs=0.011)
 
 
-def test_two_zero_pias_are_invalid() -> None:
+def test_two_zero_pias_have_nothing_to_compare() -> None:
     with pytest.raises(ValueError, match="positive PIA"):
         household_social_security_benefits(
             primary_pia_monthly=0, spouse_pia_monthly=0, primary_claim_age=62, spouse_claim_age=67
         )
     with pytest.raises(ValueError, match="positive PIA"):
-        income_layering(
-            current_age=60,
-            terminal_age=61,
-            spending_target=0,
-            filing_status="married_joint",
-            social_security=SocialSecurityIncome(0, 62),
-            spouse_social_security=SocialSecurityIncome(0, 67),
+        optimize_couple_social_security(
+            primary_pia_monthly=0,
+            spouse_pia_monthly=0,
+            primary_life_expectancy=85,
+            spouse_life_expectancy=85,
         )
+
+
+@pytest.mark.parametrize("spouse", [None, SocialSecurityIncome(0, 67)])
+def test_timeline_runs_with_confirmed_zero_benefits(spouse: SocialSecurityIncome | None) -> None:
+    def run(own: SocialSecurityIncome | None, other: SocialSecurityIncome | None) -> list[object]:
+        return income_layering(
+            current_age=66,
+            terminal_age=71,
+            spending_target=50_000,
+            filing_status="married_joint" if spouse else "single",
+            social_security=own,
+            spouse_social_security=other,
+            account_balances={"taxable": 500_000},
+        )["years"]
+
+    assert run(SocialSecurityIncome(0, 67), spouse) == run(None, None)
+    with pytest.raises(ValueError, match="claim_age"):
+        run(SocialSecurityIncome(0, 61), spouse)
 
 
 @pytest.mark.parametrize("reverse", [False, True])

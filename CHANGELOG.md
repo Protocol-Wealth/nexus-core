@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   expectancy and higher FRA. The timeline adds `assumptions.socialSecurityNotes`
   for couples (income layering result schema 0.1.5). Refresh cached planning
   results and update displays that previously compared own and spousal amounts.
+- **`income_layering` accepts a confirmed zero Social Security benefit** for one
+  person or both, and returns no Social Security income. The claiming tools
+  still need at least one positive PIA, since there is nothing to compare.
 
 - **Breaking: a filing status is required.** `project_cash_flow` and
   `income_layering` previously assumed `married_joint`, and `irmaa_headroom`
