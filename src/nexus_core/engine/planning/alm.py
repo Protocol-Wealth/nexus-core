@@ -10,7 +10,7 @@ Metrics:
 - ``fixed_burn_runway_months``: liquid and near-liquid reserves divided by
   monthly fixed obligations.
 - ``income_shock``: monthly surplus/deficit and implied runway when primary
-  earned income drops by a configurable fraction (default ``0.33``) and by
+  earned income drops by a configurable fraction and by
   ``1.00`` (complete loss of primary earned income).
 - ``ownership_coverage_ratio``: recurring passive/asset cash flow divided by
   monthly fixed obligations.
@@ -37,6 +37,8 @@ _ONE = Decimal("1")
 
 def _to_decimal(value: MoneyInput, field: str) -> Decimal:
     """Convert an exact input (Decimal, int, or numeric str) to finite Decimal."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        raise ValueError(f"{field} is required")
     if isinstance(value, bool):
         raise ValueError(f"{field} must be a Decimal, int, or numeric string, not bool")
     if isinstance(value, float):
@@ -124,10 +126,10 @@ def income_shock(
     liquid_reserves: MoneyInput,
     monthly_fixed_obligations: MoneyInput,
     monthly_primary_earned_income: MoneyInput,
-    monthly_other_earned_income: MoneyInput = "0",
-    monthly_passive_income: MoneyInput = "0",
-    monthly_flexible_spending: MoneyInput = "0",
-    shock_fraction: MoneyInput = "0.33",
+    monthly_other_earned_income: MoneyInput,
+    monthly_passive_income: MoneyInput,
+    monthly_flexible_spending: MoneyInput,
+    shock_fraction: MoneyInput,
 ) -> dict[str, Any]:
     """Compute surplus/deficit and runway under partial and full earned-income shocks.
 
@@ -137,8 +139,8 @@ def income_shock(
         monthly_primary_earned_income: Primary earner net monthly income subject to shock.
         monthly_other_earned_income: Secondary earned income unaffected by the shock.
         monthly_passive_income: Recurring passive/asset cash flow unaffected by the shock.
-        monthly_flexible_spending: Optional monthly flexible spending included in total burn.
-        shock_fraction: Fractional drop applied to primary earned income (0 to 1, default ``0.33``).
+        monthly_flexible_spending: Monthly flexible spending included in total burn.
+        shock_fraction: Fractional drop applied to primary earned income (0 to 1).
 
     Returns:
         Dictionary with baseline, parameterized shock, and 100% loss scenarios plus disclaimer.
@@ -176,6 +178,9 @@ def income_shock(
     return {
         "liquidReserves": str(reserves.quantize(_QUANT_DOLLAR, ROUND_HALF_UP)),
         "monthlyFixedObligations": str(fixed.quantize(_QUANT_DOLLAR, ROUND_HALF_UP)),
+        "monthlyPrimaryEarnedIncome": str(primary.quantize(_QUANT_DOLLAR, ROUND_HALF_UP)),
+        "monthlyOtherEarnedIncome": str(other.quantize(_QUANT_DOLLAR, ROUND_HALF_UP)),
+        "monthlyPassiveIncome": str(passive.quantize(_QUANT_DOLLAR, ROUND_HALF_UP)),
         "monthlyFlexibleSpending": str(flexible.quantize(_QUANT_DOLLAR, ROUND_HALF_UP)),
         "shockFraction": str(drop.quantize(_QUANT_RATIO, ROUND_HALF_UP)),
         "scenarios": [s.to_dict() for s in scenarios],
@@ -193,10 +198,10 @@ def household_alm_snapshot(
     liquid_reserves: MoneyInput,
     monthly_fixed_obligations: MoneyInput,
     monthly_primary_earned_income: MoneyInput,
-    monthly_other_earned_income: MoneyInput = "0",
-    monthly_passive_income: MoneyInput = "0",
-    monthly_flexible_spending: MoneyInput = "0",
-    shock_fraction: MoneyInput = "0.33",
+    monthly_other_earned_income: MoneyInput,
+    monthly_passive_income: MoneyInput,
+    monthly_flexible_spending: MoneyInput,
+    shock_fraction: MoneyInput,
 ) -> dict[str, Any]:
     """Assemble the deterministic household ALM resilience packet."""
     runway = fixed_burn_runway_months(

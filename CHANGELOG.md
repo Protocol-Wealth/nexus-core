@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Breaking change to household reserve calculations.** `income_shock` and
+  `household_alm_snapshot` now require other earned income, passive income,
+  flexible spending and the shock fraction. Pass zero explicitly when applicable.
+  The new `household_alm_snapshot` planning tool echoes all seven inputs in
+  `incomeShock` (result schema 0.1.0, planning contract unchanged at 0.1.0).
+
 - **Couple Social Security pays own benefit plus spousal excess.**
   `spousalMonthlyBenefit` changes meaning; planning contract stays `0.1.0`.
   It now reports only the spousal excess added to each worker's own benefit.

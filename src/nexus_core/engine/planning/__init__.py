@@ -10,6 +10,7 @@ Educational scenario analysis only — not investment advice, not a projection o
 any specific person's outcome.
 """
 
+from .alm import household_alm_snapshot
 from .analysis import RothConversionAnalysis
 from .bracket_headroom import bracket_headroom
 from .case import (
@@ -85,6 +86,7 @@ from .result_schema import (
     education_funding_result_schema,
     education_vehicle_rules_result_schema,
     historical_blend_result_schema,
+    household_alm_snapshot_result_schema,
     income_layering_result_schema,
     inherited_ira_analysis_result_schema,
     performance_analysis_result_schema,
@@ -205,6 +207,8 @@ __all__ = [
     "fee_drag",
     "historical_blend",
     "historical_blend_result_schema",
+    "household_alm_snapshot",
+    "household_alm_snapshot_result_schema",
     "household_social_security_benefits",
     "LongTermCareShock",
     "inherited_ira_analysis",

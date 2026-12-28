@@ -262,6 +262,14 @@ The gateway (`app/planning/gateway.py`) rejects identity-shaped keys anywhere in
 the request body and echoes `contractVersion: "0.1.0"` on success. The composite
 Roth/IRMAA case object has its own `PLANNING_CONTRACT_VERSION = "1.1.0"`.
 
+### Household reserves
+
+`household_alm_snapshot` requires liquid reserves, monthly fixed obligations,
+primary and other monthly earnings, monthly passive income, monthly flexible
+spending and a primary income shock fraction from 0 to 1. Explicit zeros are
+valid. The `incomeShock` result echoes all seven inputs alongside baseline,
+partial shock and full loss scenarios.
+
 ### Couple Social Security
 
 The household snapshot, income timeline and couple optimizer share the monthly

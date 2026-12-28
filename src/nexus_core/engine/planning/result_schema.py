@@ -298,6 +298,58 @@ def education_vehicle_rules_result_schema() -> dict[str, Any]:
     }
 
 
+def household_alm_snapshot_result_schema() -> dict[str, Any]:
+    """Gateway result with decimal strings and nullable runway and coverage metrics."""
+
+    def closed_object(properties: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "type": "object",
+            "additionalProperties": False,
+            "required": list(properties),
+            "properties": properties,
+        }
+
+    text = {"type": "string"}
+    nullable = {"type": ["string", "null"]}
+    scenario = closed_object(
+        {
+            "label": {"enum": ["baseline", "partial_shock", "full_loss"]},
+            "shockFraction": text,
+            "stressedMonthlyIncome": text,
+            "monthlySurplusOrDeficit": text,
+            "runwayMonths": nullable,
+        }
+    )
+    shock = closed_object(
+        {
+            "liquidReserves": text,
+            "monthlyFixedObligations": text,
+            "monthlyPrimaryEarnedIncome": text,
+            "monthlyOtherEarnedIncome": text,
+            "monthlyPassiveIncome": text,
+            "monthlyFlexibleSpending": text,
+            "shockFraction": text,
+            "scenarios": {"type": "array", "items": scenario, "minItems": 3, "maxItems": 3},
+            "assumptions": {"type": "array", "items": text},
+            "disclaimer": text,
+        }
+    )
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "https://nexusmcp.site/schemas/household-alm-snapshot-result-0.1.0.json",
+        "title": "HouseholdAlmSnapshotResult",
+        **closed_object(
+            {
+                "contractVersion": text,
+                "fixedBurnRunwayMonths": nullable,
+                "ownershipCoverageRatio": nullable,
+                "incomeShock": shock,
+                "disclaimer": text,
+            }
+        ),
+    }
+
+
 def income_layering_result_schema() -> dict[str, Any]:
     """Draft-2020-12 JSON-Schema for the ``income_layering`` wire result."""
 
@@ -1029,6 +1081,7 @@ __all__ = [
     "education_funding_result_schema",
     "education_vehicle_rules_result_schema",
     "historical_blend_result_schema",
+    "household_alm_snapshot_result_schema",
     "inherited_ira_analysis_result_schema",
     "income_layering_result_schema",
     "performance_analysis_result_schema",

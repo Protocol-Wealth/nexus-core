@@ -22,7 +22,11 @@ import secrets
 import statistics
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
+from decimal import Decimal, DecimalException
 from typing import Any, cast
+
+from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic.alias_generators import to_camel
 
 from ... import __version__
 from ...data.providers import MarketDataProvider
@@ -52,6 +56,7 @@ from ...engine.planning import (
     education_result_to_wire,
     fire,
     historical_blend,
+    household_alm_snapshot,
     household_social_security_benefits,
     income_layering,
     inherited_ira_analysis,
@@ -977,6 +982,32 @@ def cashflow_planning_bridge_tool(body: dict[str, Any]) -> dict[str, Any]:
         )
     except ValueError as exc:
         raise PlanningInputError(str(exc)) from exc
+
+
+class _HouseholdAlmRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, extra="forbid", allow_inf_nan=False)
+
+    liquid_reserves: Decimal
+    monthly_fixed_obligations: Decimal
+    monthly_primary_earned_income: Decimal
+    monthly_other_earned_income: Decimal
+    monthly_passive_income: Decimal
+    monthly_flexible_spending: Decimal
+    shock_fraction: Decimal
+
+
+def household_alm_snapshot_tool(body: dict[str, Any]) -> dict[str, Any]:
+    """Compute reserve runway and income shocks from stated household amounts."""
+    try:
+        request = _HouseholdAlmRequest.model_validate(body)
+        return household_alm_snapshot(**request.model_dump())
+    except ValidationError as exc:
+        error = exc.errors(include_input=False)[0]
+        raise PlanningInputError(f"{error['loc'][0]}: {error['msg']}") from exc
+    except ValueError as exc:
+        raise PlanningInputError(str(exc)) from exc
+    except DecimalException as exc:
+        raise PlanningInputError("amounts exceed supported decimal precision") from exc
 
 
 def cash_reserve_analysis_tool(body: dict[str, Any]) -> dict[str, Any]:
@@ -3700,6 +3731,7 @@ def build_tool_handlers(
         "analyze_goals": analyze_goals_tool,
         "project_cash_flow": project_cash_flow_tool,
         "cashflow_planning_bridge": cashflow_planning_bridge_tool,
+        "household_alm_snapshot": household_alm_snapshot_tool,
         "cash_reserve_analysis": cash_reserve_analysis_tool,
         "budget_pacing_projection": budget_pacing_projection_tool,
         "education_funding": education_funding_tool,
@@ -3759,6 +3791,7 @@ __all__ = [
     "rmd_tool",
     "roth_conversion_tool",
     "sequence_of_returns_stress_tool",
+    "household_alm_snapshot_tool",
     "household_social_security_benefits_tool",
     "social_security_claiming_tool",
     "tax_aware_trim_preview_tool",

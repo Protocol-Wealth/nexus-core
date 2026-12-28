@@ -39,6 +39,7 @@ _PLANNING = {
     "solve_goal",
     "project_cash_flow",
     "cashflow_planning_bridge",
+    "household_alm_snapshot",
     "cash_reserve_analysis",
     "budget_pacing_projection",
     "income_layering",

@@ -10,6 +10,7 @@ import logging
 from types import SimpleNamespace
 from typing import Any
 
+import jsonschema
 import pytest
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse, PlainTextResponse
@@ -21,6 +22,7 @@ from nexus_core.app.planning import gateway as planning_gateway
 from nexus_core.app.planning.contract import PlanningInfeasibleError, PlanningInputError
 from nexus_core.app.planning.tools import _monte_carlo_decumulation_tool, _solve_goal_tool
 from nexus_core.data.providers import PriceBar
+from nexus_core.engine.planning import household_alm_snapshot, household_alm_snapshot_result_schema
 from nexus_core.engine.planning import tables as planning_tables
 from nexus_core.engine.planning.tables import _REFERENCE_TAX_TABLE_VERSION_BY_YEAR
 
@@ -210,7 +212,7 @@ def test_planning_response_carries_disclaimer() -> None:
 def test_list_tools_version_handshake() -> None:
     body = _list_gateway_tools()
     assert body["contractVersion"] == CONTRACT_VERSION
-    assert len(body["tools"]) == 38
+    assert len(body["tools"]) == 39
     assert "glide_path" in body["tools"]
     assert "correlation_matrix" in body["tools"]
     assert "capital_market_assumptions" in body["tools"]
@@ -238,6 +240,7 @@ def test_list_tools_version_handshake() -> None:
     assert "performance_analysis" in body["tools"]
     assert "rebalance" in body["tools"]
     assert "cashflow_planning_bridge" in body["tools"]
+    assert "household_alm_snapshot" in body["tools"]
     assert "cash_reserve_analysis" in body["tools"]
     assert "budget_pacing_projection" in body["tools"]
     assert "education_funding" in body["tools"]
@@ -1748,6 +1751,71 @@ def test_cashflow_planning_bridge_bad_volatility_400() -> None:
     )
     assert r.status_code == 400
     assert "spending_volatility" in _response_text(r)
+
+
+_ALM_INPUTS = {
+    "liquidReserves": "45000.25",
+    "monthlyFixedObligations": 5000,
+    "monthlyPrimaryEarnedIncome": 9000.75,
+    "monthlyOtherEarnedIncome": 0,
+    "monthlyPassiveIncome": "1000",
+    "monthlyFlexibleSpending": 500,
+    "shockFraction": 0.33,
+}
+
+
+def test_household_alm_snapshot_gateway() -> None:
+    response = _call_gateway_tool("household_alm_snapshot", _ALM_INPUTS)
+    assert isinstance(response, JSONResponse)
+    body = _response_json(response)
+    expected = household_alm_snapshot(
+        liquid_reserves="45000.25",
+        monthly_fixed_obligations=5000,
+        monthly_primary_earned_income="9000.75",
+        monthly_other_earned_income=0,
+        monthly_passive_income="1000",
+        monthly_flexible_spending=500,
+        shock_fraction="0.33",
+    )
+    assert body == {**expected, "contractVersion": "0.1.0"}
+    schema = household_alm_snapshot_result_schema()
+    assert schema["$id"].endswith("-0.1.0.json")
+    jsonschema.validate(body, schema)
+
+
+def test_household_alm_snapshot_accepts_explicit_zeros() -> None:
+    response = _call_gateway_tool("household_alm_snapshot", dict.fromkeys(_ALM_INPUTS, 0))
+    assert isinstance(response, JSONResponse)
+    assert _response_json(response)["incomeShock"]["shockFraction"] == "0.0000"
+
+
+@pytest.mark.parametrize("field", _ALM_INPUTS)
+def test_household_alm_snapshot_requires_stated_inputs(field: str) -> None:
+    inputs = _ALM_INPUTS.copy()
+    del inputs[field]
+    for payload in (inputs, {**inputs, field: None}, {**inputs, field: " "}):
+        response = _call_gateway_tool("household_alm_snapshot", payload)
+        assert response.status_code == 400
+        assert field in _response_text(response)
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"unexpected": 0},
+        {"name": ""},
+        {"shockFraction": 1.1},
+        {"liquidReserves": -1},
+        {"monthlyPassiveIncome": True},
+        {"monthlyOtherEarnedIncome": "NaN"},
+        {"monthlyFlexibleSpending": "Infinity"},
+        {"liquidReserves": float("inf")},
+        {"shockFraction": float("nan")},
+    ],
+)
+def test_household_alm_snapshot_rejects_invalid_input(override: dict[str, Any]) -> None:
+    response = _call_gateway_tool("household_alm_snapshot", {**_ALM_INPUTS, **override})
+    assert response.status_code == 400
 
 
 def test_cash_reserve_analysis_gateway() -> None:
