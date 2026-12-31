@@ -6,12 +6,11 @@ name: CI
 # could ship undetected. CodeQL is configured separately (default code scanning).
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
-  # deploy.yml calls this workflow as its pre-deploy gate, so the gate it
-  # ships behind is this one, not a copy that can drift.
+  # deploy.yml triggers on push to main and calls this workflow as its
+  # pre-deploy gate, so main pushes run the quality suite once (blocking
+  # deployment on failure) rather than duplicating it via a standalone push trigger.
   workflow_call:
 
 concurrency:
